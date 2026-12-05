@@ -86,6 +86,7 @@
     $("cityPlan").innerHTML = '<p class="muted">都市計画を取得しています…</p>';
     $("souba").innerHTML = '<p class="muted">周辺相場を集計しています…</p>';
     $("rentan").innerHTML = '<p class="muted">取得しています…</p>';
+    $("kotsu").innerHTML = '<p class="muted">最寄駅・バス停を調べています…</p>'; CUR.kotsu = null;
     var sv = null;
     try { sv = await survey(ST.pt.lat, ST.pt.lng); } catch (e) { sv = { fail: true }; }
     if (my !== seq) return;
@@ -93,6 +94,7 @@
     renderCityPlan(sv);
     renderGaiyou();
     soubaRun(my);
+    kotsuRun(my);
     rentanRun(my, false);
     $("toMap").href = "../相場マップ試作/web/index.html";
   }
@@ -170,6 +172,88 @@
       renderGaiyou();
     } catch (e) { $("souba").innerHTML = '<p class="note alert">周辺相場を読み込めませんでした（' + esc(e.message) + "）。</p>"; }
   }
+  // ---------------------------------------------------------------- 01 交通（駅・バス）
+  var BUSE = window.BUS_EST;
+  function busPrefs(lat, lng) {
+    var IX = window.SOUBA_INDEX, d = 0.015, set = {};
+    (IX ? IX.prefs : []).forEach(function (p) { p.cities.forEach(function (c) { var b = c[4]; if (b && b[0] <= lng + d && b[2] >= lng - d && b[1] <= lat + d && b[3] >= lat - d) set[p.code] = 1; }); });
+    return Object.keys(set);
+  }
+  async function kotsuRun(my) {
+    var el = $("kotsu");
+    try {
+      if (!window.SOUBA_INDEX) await script("../相場マップ試作/web/data/index.js");
+      if (!window.SOUBA_STATIONS) await script("../相場マップ試作/web/data/stations.js");
+      var lat = ST.pt.lat, lng = ST.pt.lng, prefs = busPrefs(lat, lng);
+      window.SATEI_BUS = window.SATEI_BUS || {};
+      await Promise.all(prefs.map(function (c) { return window.SATEI_BUS[c] ? null : script("../相場マップ試作/web/data/bus/b_" + c + ".js").catch(function () {}); }));
+      if (my !== seq) return;
+      var stas = BUSE.nearStations(window.SOUBA_STATIONS.h, lat, lng), stops = BUSE.nearStops(prefs.map(function (c) { return window.SATEI_BUS[c]; }), lat, lng);
+      var goals = stas.map(function (x, i) { return { key: "s" + i, lat: x.lat, lng: x.lng }; }).concat(stops.map(function (x, i) { return { key: "b" + i, lat: x.lat, lng: x.lng, noPlat: true }; }));
+      var r = {};
+      try { if (window.WALK && goals.length) r = await WALK.route(lat, lng, goals); } catch (e) { r = { fail: true }; }
+      if (my !== seq) return;
+      stas.forEach(function (x, i) { x.walk = r["s" + i] ? r["s" + i].m : null; });
+      stops.forEach(function (x, i) { x.walk = r["b" + i] ? r["b" + i].m : null; });
+      CUR.kotsu = { stas: stas, stops: stops, prefs: prefs, hasBus: prefs.some(function (c) { return window.SATEI_BUS[c]; }), fail: !!r.fail };
+      renderKotsu(CUR.kotsu);
+      renderGaiyou();
+    } catch (e) { el.innerHTML = '<p class="note alert">交通の情報を読み込めませんでした（' + esc(e.message) + "）。</p>"; }
+  }
+  function walkTxt(m, straight) {
+    if (m != null) return "徒歩" + BUSE.walkMin(m) + "分" + '<span class="s">道のり約' + (Math.round(m / 10) * 10).toLocaleString() + "m</span>";
+    return '<span class="muted">徒歩' + BUSE.walkMin(straight * 1.3) + "分程度</span>" + '<span class="s">直線' + (Math.round(straight / 10) * 10).toLocaleString() + "m×1.3（道路データなし）</span>";
+  }
+  function rideTxt(km) { var x = BUSE.ride(km); return !x ? "—" : x[1] === 0 ? "駅前" : "約" + x[0] + "〜" + x[1] + "分"; }
+  function ttLink(stop) { return "https://www.google.com/search?q=" + encodeURIComponent(stop.name + " バス停 時刻表 " + BUSE.opShort(stop.op)); }
+  // 物件概要の「交通」の行に出す1行（いちばん近い駅か、バス便）
+  function kotsuLine(K) {
+    if (!K) return null;
+    var s0 = K.stas.filter(function (x) { return x.walk != null; })[0], parts = [];
+    if (s0) parts.push(esc(s0.name) + "駅 徒歩" + BUSE.walkMin(s0.walk) + "分");
+    var b = K.stops.filter(function (x) { return BUSE.bestGo(x); })[0];
+    if (b && (!s0 || BUSE.walkMin(s0.walk) > 15)) { var g = BUSE.bestGo(b), w = b.walk != null ? b.walk : b.d * 1.3, rd = BUSE.ride(g.km);
+      parts.push(esc(g.sta) + "駅 バス" + (rd[1] === 0 ? "" : "約" + rd[0] + "〜" + rd[1] + "分") + "「" + esc(b.name) + "」停 徒歩" + BUSE.walkMin(w) + "分"); }
+    if (!parts.length) return null;
+    return "（参考）" + parts.join("／") + '<span class="src">国土数値情報の駅・バス停から計算した目安（01 交通）。物件の交通はマイソク・現地で確認</span>';
+  }
+  function renderKotsu(K) {
+    var h = "";
+    // 最寄駅
+    var lineTxt = function (x) { return esc(String(x || "").replace(/東日本旅客鉄道/g, "JR東日本").replace(/西日本旅客鉄道/g, "JR西日本").replace(/東海旅客鉄道/g, "JR東海").replace(/北海道旅客鉄道/g, "JR北海道").replace(/九州旅客鉄道/g, "JR九州").replace(/四国旅客鉄道/g, "JR四国")); };
+    if (K.stas.length) {
+      h += '<div class="tablewrap"><table class="kotsu"><thead><tr><th>最寄駅<span class="s">路線</span></th><th class="num">徒歩</th></tr></thead><tbody>' +
+        K.stas.map(function (x) { return "<tr><td><b>" + esc(x.name) + '駅</b><span class="s">' + lineTxt(x.lines) + '</span></td><td class="num">' + (x.walk != null ? walkTxt(x.walk) : x.d > 2500 ? '<span class="muted">2.5km以上</span><span class="s">直線' + (x.d / 1000).toFixed(1) + "km（バス等を利用）</span>" : walkTxt(null, x.d)) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    } else h += '<p class="note caution">半径3km以内に駅がありません。</p>';
+    // バス：1つのバス停を1行。行き先の駅は行の中に縦に並べる
+    if (!K.hasBus) h += '<p class="muted small">この地域のバス停データを読み込めませんでした。</p>';
+    else if (!K.stops.length) h += '<p class="muted small">半径1km以内にバス停がありません（国土数値情報 2022年）。</p>';
+    else if (K.stas[0] && K.stas[0].walk != null && BUSE.walkMin(K.stas[0].walk) <= 15) {
+      var wOf = function (x) { return x.walk != null ? x.walk : x.d * 1.3; }, b0 = K.stops.slice().sort(function (a, b) { return wOf(a) - wOf(b); })[0];
+      h += '<p class="muted small">駅まで徒歩' + BUSE.walkMin(K.stas[0].walk) + "分のため、バスの一覧は省略しています（最寄りのバス停：" + esc(b0.name) + "〔" + esc(BUSE.opShort(b0.op)) + "〕徒歩" + BUSE.walkMin(b0.walk != null ? b0.walk : b0.d * 1.3) + "分）。</p>";
+    } else {
+      h += '<div class="tablewrap"><table class="kotsu bus"><thead><tr><th>バス停<span class="s">会社</span></th><th class="num">徒歩</th><th>行き先の駅・乗車の目安<span class="s">駅まで合計は待ち時間を除く</span></th></tr></thead><tbody>';
+      K.stops.forEach(function (b) {
+        var w = b.walk != null ? b.walk : b.d * 1.3, wm = BUSE.walkMin(w);
+        h += '<tr><td><a href="' + esc(ttLink(b)) + '" target="_blank" rel="noopener"><b>' + esc(b.name) + '</b></a><span class="s">' + esc(BUSE.opShort(b.op)) + '</span></td><td class="num">' + (b.walk != null ? walkTxt(b.walk) : walkTxt(null, b.d)) + "</td><td>";
+        var gos = b.go.filter(function (g) { return g.km != null; }); if (!gos.length) gos = b.go;
+        if (!gos.length) h += '<span class="muted">駅へ行く系統を特定できません</span>';
+        gos.forEach(function (g) {
+          var rd = BUSE.ride(g.km), rs = g.routes.length > 4 ? g.routes.slice(0, 4).join("・") + " ほか" + (g.routes.length - 4) : g.routes.join("・");
+          h += '<div class="go"><b>' + esc(g.sta) + "駅</b>　" + (!rd ? "—" : rd[1] === 0 ? "駅前のバス停" : "乗車" + rideTxt(g.km) + '<span class="tot">（駅まで合計 約' + (wm + rd[0]) + "〜" + (wm + rd[1]) + "分）</span>") +
+            '<span class="s">' + esc(rs) + (g.km ? "・道のり約" + g.km.toFixed(1) + "km" : "") + "</span></div>";
+        });
+        h += "</td></tr>";
+      });
+      h += "</tbody></table></div>";
+      h += '<p class="note caution small">バスの<b>本数</b>は、国の公開データ（2022年）に入っていません。多くのバス会社は時刻表を公開データにしていないため、バス停名のリンク（時刻表の検索）か各社の時刻表で、平日朝の本数を確認してください。</p>';
+    }
+    h += '<p class="muted small">徒歩＝地理院の道路の線でたどった道のりを80m＝1分として計算（1分未満は切り上げ。不動産の表示に関する公正競争規約施行規則 第9条）。駅は駅のホームの線まで、バス停は停留所の地点まで。' +
+      "乗車の目安＝バス路線の線をつないだ最短の道のり÷時速" + BUSE.SPEED_FAST + "km〜" + BUSE.SPEED_SLOW + "km（横浜市の地域バスの時刻表で確かめた幅。" + BUSE.NEAR_KM + "kmをこえる分は時速" + BUSE.FAR_FAST + "km〜" + BUSE.FAR_SLOW + "kmの目安）。遠回りの系統・循環路線・朝の渋滞では長くなるため、時刻表で確認してください。" +
+      "出典：「国土数値情報（鉄道データ）」「国土数値情報（バス停留所データ）」「国土数値情報（バスルートデータ）」（国土交通省）を加工して作成。道路：国土地理院 ベクトルタイル。</p>";
+    $("kotsu").innerHTML = h;
+  }
+
   function cell(st, unit) {
     if (!st || !st.nAll) return '<td class="muted">—</td><td class="muted nw">0件</td>';
     var few = st.nAll < C.MIN_N;
@@ -591,7 +675,7 @@
     if (bldgs.length || first("kaoku")) row("家屋番号", bldgs.length ? bldgs.map(function (p) { return esc(p.kaoku || "?"); }).join("、") : fv("kaoku"));
     var sta = first("sta"), BS = CUR.souba && RENT ? RENT.busShare(CUR.souba.rows) : null;
     row("交通", sta ? (first("line") ? esc(first("line").value) + "　" : "") + esc(sta.value) + "駅" + (first("walk") ? " 徒歩" + esc(first("walk").value) + "分" : "") + src(Object.assign(sta, { k: "sta" })) :
-      BS && BS.stations.length ? "（参考）周辺の取引の最寄駅：" + BS.stations.map(esc).join("・") + "駅" + (BS.share >= 0.5 ? "　徒歩30分以上が" + Math.round(BS.share * 100) + "%（バス便の地域）" : "") + '<span class="src">不動産情報ライブラリの取引データ。物件の交通はマイソク・現地で確認</span>' : null, "マイソク・重要事項説明書");
+      kotsuLine(CUR.kotsu) || (BS && BS.stations.length ? "（参考）周辺の取引の最寄駅：" + BS.stations.map(esc).join("・") + "駅" + (BS.share >= 0.5 ? "　徒歩30分以上が" + Math.round(BS.share * 100) + "%（バス便の地域）" : "") + '<span class="src">不動産情報ライブラリの取引データ。物件の交通はマイソク・現地で確認</span>' : null), "マイソク・重要事項説明書");
     grp("土地");
     var shp = has ? currentShape() : null, surveyed = shp && shp.ok ? shp.area : null, stated = docs.map(function (d) { return d.fields && d.fields.surveyArea; }).filter(Boolean)[0] || null;
     row("土地面積（登記）", hon.length && sum.hon ? m2t(sum.hon) + "（" + hon.length + "筆）" + '<span class="src">登記事項証明書</span>' : null, "登記事項証明書（土地）");

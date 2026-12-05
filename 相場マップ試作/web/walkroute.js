@@ -81,7 +81,7 @@ window.WALK = (() => {
     let t = L2 ? ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
     const qx = A[0] + t * dx, qy = A[1] + t * dy; return { t, q: [qx, qy], d: Math.hypot(P[0] - qx, P[1] - qy) }; }
 
-  // 地点（lat, lng）から、駅の一覧 [{ key, lat, lng }] までの道路距離。返り値は key → { m, path, offStart, offEnd } か null
+  // 地点（lat, lng）から、駅の一覧 [{ key, lat, lng }] までの道路距離。noPlat: true の地点（バス停など）はホームを探さず、その地点を終点にする。返り値は key → { m, path, offStart, offEnd } か null
   async function route(lat, lng, stations) {
     const mpp = Math.cos(lat * Math.PI / 180) * 40075016.686 / N;     // 通しの座標 1 あたりのメートル
     const P = toG(lat, lng), list = stations.map(s => ({ ...s, G: toG(s.lat, s.lng) })).filter(s => Math.hypot(s.G[0] - P[0], s.G[1] - P[1]) * mpp <= MAX_KM * 1000);
@@ -117,7 +117,7 @@ window.WALK = (() => {
     for (const s of list) {
       // その駅のホーム：駅の地点（各路線のホームの中点の平均）から150m以内の駅部分のうち、いちばん近いものより60m以内のもの。
       // 駅が密集する場所（梅田・八王子など）で、隣の駅のホームを拾わないようにする。150m以内に無ければ駅の地点を終点にする
-      const pd = []; for (const l of plats) for (let j = 1; j < l.length; j++) { const d = proj(s.G, l[j - 1], l[j]).d * mpp; if (d <= PLAT_MAX) pd.push([d, l[j - 1], l[j]]); }
+      const pd = []; if (!s.noPlat) for (const l of plats) for (let j = 1; j < l.length; j++) { const d = proj(s.G, l[j - 1], l[j]).d * mpp; if (d <= PLAT_MAX) pd.push([d, l[j - 1], l[j]]); }
       const dn = pd.length ? Math.min(...pd.map(x => x[0])) : 0, ps = pd.filter(x => x[0] <= dn + PLAT_SLACK).map(x => [x[1], x[2]]);
       const dEnd = q => ps.length ? Math.min(...ps.map(([A, B]) => proj(q, A, B).d)) * mpp : Math.hypot(q[0] - s.G[0], q[1] - s.G[1]) * mpp;
       const cand = []; let dmin = Infinity;

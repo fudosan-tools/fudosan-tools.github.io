@@ -74,6 +74,21 @@
   table.souba .nw, table.souba td b { white-space: nowrap; }
   @media (max-width: 520px) { table.souba { font-size: 13px; } table.souba th, table.souba td { padding-left: 4px; padding-right: 4px; } table.souba td .s { font-size: 11px; } }
   .left td, .left th { text-align: left; }
+  table.kotsu th, table.kotsu td { text-align: left; vertical-align: top; }
+  table.kotsu td.num, table.kotsu th.num { text-align: right; white-space: nowrap; width: 8em; }
+  table.kotsu th:first-child { width: 34%; }
+  table.kotsu td .s, table.kotsu th .s { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+  table.kotsu a { color: inherit; }
+  table.kotsu .go + .go { margin-top: 6px; padding-top: 6px; border-top: 1px dotted var(--rule); }
+  table.kotsu .tot { color: var(--muted); font-size: 13px; }
+  @media (max-width: 520px) {
+    table.kotsu thead { display: none; }
+    table.kotsu, table.kotsu tbody, table.kotsu tr, table.kotsu td { display: block; width: auto !important; }
+    table.kotsu tr { border-bottom: 1px solid var(--rule); padding: 8px 0; }
+    table.kotsu td { border: 0 !important; padding: 2px 0 !important; }
+    table.kotsu td.num { text-align: left; }
+    table.kotsu td.num .s { display: inline; margin-left: 6px; }
+  }
   .empty { color: var(--muted); font-size: 14px; padding: 18px 0; border-top: 1px solid var(--rule); }
   .drop { border: 2px dashed var(--rule-strong); padding: 18px; text-align: center; background: #fff; margin: 8px 0; }
   .drop.on { border-color: var(--satei); background: #fbf1ee; }
@@ -113,7 +128,7 @@
     thead { display: table-header-group; }
     p.mk-legend, .rent-h + p { break-after: avoid; page-break-after: avoid; }
     table, tr, .figures, .figure, .bus-box, .chosei-flag, .verdict, .note, #map, #rmap, .shape-wrap, svg, img, .rlegend, .kv { break-inside: avoid; page-break-inside: avoid; }
-    table.checks { break-inside: auto; page-break-inside: auto; }
+    table.checks, table.kotsu.bus { break-inside: auto; page-break-inside: auto; }
     .tablewrap { overflow: visible !important; }
     table { font-size: 8.8pt; } table th, table td { padding-top: 3px !important; padding-bottom: 3px !important; }
     td .s, .kv td .s, table.souba td .s { font-size: 7.8pt; }
@@ -163,6 +178,8 @@
       <p class="muted small" style="margin:6px 0 0">赤丸：査定地点／実線の円：相場の集計範囲（町の代表点で判定）／点線の円：半径100m（連たんの目安）</p></div>
     <div id="cityPlan"><div class="empty">所在地を入力するか、地図をクリックしてください。</div></div>
   </div>
+  <h3 class="rent-h">交通（駅・バス）<span>最寄駅と最寄りのバス停までの徒歩、バス停から駅までの乗車時間の目安</span></h3>
+  <div id="kotsu"><div class="empty">所在地を指定すると表示します。</div></div>
 
   <!-- 02 周辺相場 -->
   <h2 id="s2"><span class="no">02</span>周辺相場</h2>
@@ -268,10 +285,12 @@
 <script src="../物件ノート/drive.js"></script>
 <script src="../物件調査/survey_core.js"></script>
 <script src="../接道/setsudou.js"></script>
-<script src="satei_core.js?v=20261205x"></script>
-<script src="rentan_core.js?v=20261205x"></script>
-<script src="rent_est.js?v=20261205x"></script>
+<script src="../相場マップ試作/web/walkroute.js?v=20261205b"></script>
+<script src="bus_est.js?v=20261205b"></script>
+<script src="satei_core.js?v=20261205b"></script>
+<script src="rentan_core.js?v=20261205b"></script>
+<script src="rent_est.js?v=20261205b"></script>
 <script src="reader.js"></script>
-<script src="satei.js?v=20261205x"></script>
+<script src="satei.js?v=20261205b"></script>
 </body>
 </html>
