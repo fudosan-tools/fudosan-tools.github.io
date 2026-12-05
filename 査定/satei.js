@@ -91,6 +91,7 @@
     if (my !== seq) return;
     CUR.sv = sv;
     renderCityPlan(sv);
+    renderGaiyou();
     soubaRun(my);
     rentanRun(my, false);
     $("toMap").href = "../相場マップ試作/web/index.html";
@@ -166,6 +167,7 @@
       res.years = (IX.to[0] - IX.from[0]) + (IX.to[1] / 4);
       CUR.souba = res;
       renderSouba(res, cities);
+      renderGaiyou();
     } catch (e) { $("souba").innerHTML = '<p class="note alert">周辺相場を読み込めませんでした（' + esc(e.message) + "）。</p>"; }
   }
   function cell(st, unit) {
@@ -219,6 +221,18 @@
       G.map(function (g, i) { return "<tr><td>" + g[0] + '<span class="s">' + g[1] + "</span></td>" + E.cols.map(function (col) { var x = col[i];
         return x ? '<td><span class="nw"><b>' + man(x.v) + "</b>" + (x.borrow ? "＊" : "") + (x.up ? "†" : "") + '</span><span class="s">' + (x.lo / 1e4).toFixed(1) + "〜" + (x.hi / 1e4).toFixed(1) + "</span></td>" : '<td class="muted">—</td>'; }).join("") + "</tr>"; }).join("") +
       "</tbody></table></div>";
+    // バス便：範囲内の取引の半分以上が最寄駅まで徒歩30分以上なら、駅近の募集相場に合わせた上の表は高めに出るので、バス便の目安を出す
+    var BS = RENT.busShare(res.rows);
+    if (BS && BS.share >= 0.5) {
+      var BE = RENT.estimateBus(code, { rows: res.rows, cityRows: cityRows });
+      h += '<div class="bus-box"><p class="small" style="margin:0 0 4px"><b>バス便の目安</b>（範囲内の取引の' + Math.round(BS.share * 100) + "%が最寄駅" + (BS.stations.length ? "（" + BS.stations.map(esc).join("・") + "）" : "") + "まで徒歩30分以上のため）</p>" +
+        '<p class="small" style="margin:0 0 6px">上の表は<b>駅徒歩10分以内の募集相場</b>に合わせた計算のため、バス便の地域では高めに出ます。バス便の地域は下の目安を優先してください。</p>';
+      if (BE) h += '<div class="tablewrap"><table class="souba rent"><thead><tr><th>間取り<span class="s">面積の目安</span></th>' + KD.map(function (k) { return "<th>" + k[1] + '<span class="s">主な賃料帯</span></th>'; }).join("") + "</tr></thead><tbody>" +
+        G.map(function (g, i) { return "<tr><td>" + g[0] + '<span class="s">' + g[1] + "</span></td>" + BE.cols.map(function (col) { var x = col[i];
+          return x ? '<td class="bus"><span class="nw"><b>' + man(x.v) + "</b>" + (x.borrow ? "＊" : "") + '</span><span class="s">' + (x.lo / 1e4).toFixed(1) + "〜" + (x.hi / 1e4).toFixed(1) + "</span></td>" : '<td class="muted">—</td>'; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>" +
+        '<p class="muted small">バス便の目安＝国の統計（' + esc(E.name) + "・2023年・入居中の貸家を含む家賃の中央値）" + (BE.H ? "×この範囲の戸建の売買単価（" + BE.H.n + "件）が" + esc(cname) + "全体の" + BE.H.raw.toFixed(2) + "倍であることの反映（上の表の立地補正と同じ式" + (BE.H.raw < 0.4 ? "・下限0.4倍" : "") + "）" : "") + "。駅近の募集相場に合わせる地域係数はかけていません。築年数・設備・バス停までの距離の差は反映していないため、近くの募集事例で確認してください。</p>";
+      h += "</div>";
+    }
     if (cho) {
       var CR = RENT.choseiRel(res.rows, cityRows);
       if (CR && !CR.short && E.P && CR.rel >= E.P.rel) h += '<p class="muted small">市街化調整区域の参考：範囲内の調整区域の土地の単価（' + CR.n + "件）は" + esc(cname) + "全体の" + CR.raw.toFixed(2) + "倍ですが、上の表はすでに立地補正の下限（" + E.P.rel.toFixed(2) + "倍）まで下げているため、同じ計算では差が出ません。調整区域の貸家の家賃は上の表より低い可能性があります。近くの募集事例で必ず確認してください。</p>";
@@ -376,9 +390,9 @@
     var C = RC.checklist(RX.R, RX.M, F), MK = RC.MARK;
     $("rentanVerdict").innerHTML = '<div class="verdict ' + (LV[C.verdict.level] || "mid") + '"><div><div class="k">再建築の可能性（目安）</div><div class="lv">' + esc(C.verdict.level) + '</div></div><div class="small">' + esc(C.verdict.text) +
       (RX.R.generic ? "" : '<br><span class="muted">連たん ' + MK[C.st.rentan] + "　宅地性 " + MK[C.st.takuchi] + "　敷地の広さ " + MK[C.st.area] + "　建替え " + MK[C.st.rebuild] + "</span>") + "</div></div>";
-    $("rentanChecks").innerHTML = '<div class="tablewrap"><table class="checks left"><thead><tr><th>区分</th><th>条件</th><th>基準</th><th>この物件</th><th>判定</th></tr></thead><tbody>' +
+    $("rentanChecks").innerHTML = '<p class="small muted mk-legend">○ 満たす　× 満たさない　△ 基準の境目（審査で判断）　？ 未確認（資料で確かめる）　－ 参考。判定は目安で、最後は開発許可の窓口（横浜市は建築局）で確認してください。</p><div class="tablewrap"><table class="checks left"><thead><tr><th>区分</th><th>条件</th><th>基準</th><th>この物件</th><th>判定</th></tr></thead><tbody>' +
       C.rows.map(function (x) { return '<tr><td class="grp">' + esc(x.grp) + "</td><td>" + esc(x.item) + '</td><td class="small">' + esc(x.std) + '</td><td class="small">' + esc(x.val || "—") + '</td><td class="mk ' + x.mark + '">' + MK[x.mark] + "</td></tr>"; }).join("") +
-      '</tbody></table></div><p class="small muted">○ 満たす　× 満たさない　△ 基準の境目（審査で判断）　？ 未確認（資料で確かめる）　－ 参考。判定は目安で、最後は開発許可の窓口（横浜市は建築局）で確認してください。</p>';
+      '</tbody></table></div>';
     renderRentanFigures();
   }
   function renderRentanFigures() {
@@ -559,10 +573,62 @@
     ST.docs = ST.docs.filter(function (x) { return x.id !== id; }); delete PREVIEW[id]; save(); renderDocs();
   });
 
+  // ---------------------------------------------------------------- 00 物件概要（マイソク・概要書の一般的な項目。印刷の1ページ目）
+  function renderGaiyou() {
+    var docs = parcelDocs(), has = docs.length > 0, m = has ? X.merge(docs) : {}, ps = has ? parcels() : [];
+    var sum = T.summary(ps), lands = ps.filter(function (p) { return p.kind === "land"; }), hon = lands.filter(function (p) { return p.role === "本地"; }), bldgs = ps.filter(function (p) { return p.kind === "bldg"; });
+    if (!ST.pt && !has) { $("gaiyou").innerHTML = '<div class="empty">所在地を入力するか、物件資料を読み込むと表示します。</div>'; return; }
+    var first = function (k) { return m[k] && m[k].length ? m[k][0] : null; };
+    var src = function (x) { return x ? '<span class="src">' + esc(typeName(x.type)) + "：" + esc(x.docName) + (m[x.k] && m[x.k].length > 1 ? "（資料により記載が異なります。05 面積で照合）" : "") + "</span>" : ""; };
+    var fv = function (k, unit) { var x = first(k); if (!x) return null; x.k = k; return esc(x.value) + (unit && !isNaN(parseFloat(x.value)) ? unit : "") + src(x); };
+    // 値が無いとき：資料が1つも無ければ「未入力」、資料はあるが読み取れなければ「資料不十分」
+    var miss = function (need) { return { miss: true, h: has ? "資料不十分" + (need ? "（" + need + "で確認）" : "") : "未入力" + (need ? "（" + need + "が未読込）" : "") }; };
+    var rows = [], grp = function (t) { rows.push({ grp: t }); }, row = function (k, v, need) { rows.push({ k: k, v: v != null && v !== "" ? { h: v } : miss(need) }); };
+    var sv = CUR.sv && !CUR.sv.fail && CUR.sv.inData ? CUR.sv : null, y = sv && sv.youto;
+    grp("所在・交通");
+    row("所在（住居表示）", ST.pt ? esc(ST.pt.label) + '<span class="src">所在地の検索・地図で指定</span>' : fv("address"), "所在地の入力");
+    row("地番（登記）", hon.length ? hon.map(function (p) { return esc(p.chiban || "?"); }).join("、") + (lands.length > hon.length ? '<span class="src">ほかに私道等 ' + (lands.length - hon.length) + "筆（05 面積）</span>" : "") + '<span class="src">登記事項証明書</span>' : fv("chiban"), "登記事項証明書");
+    if (bldgs.length || first("kaoku")) row("家屋番号", bldgs.length ? bldgs.map(function (p) { return esc(p.kaoku || "?"); }).join("、") : fv("kaoku"));
+    var sta = first("sta"), BS = CUR.souba && RENT ? RENT.busShare(CUR.souba.rows) : null;
+    row("交通", sta ? (first("line") ? esc(first("line").value) + "　" : "") + esc(sta.value) + "駅" + (first("walk") ? " 徒歩" + esc(first("walk").value) + "分" : "") + src(Object.assign(sta, { k: "sta" })) :
+      BS && BS.stations.length ? "（参考）周辺の取引の最寄駅：" + BS.stations.map(esc).join("・") + "駅" + (BS.share >= 0.5 ? "　徒歩30分以上が" + Math.round(BS.share * 100) + "%（バス便の地域）" : "") + '<span class="src">不動産情報ライブラリの取引データ。物件の交通はマイソク・現地で確認</span>' : null, "マイソク・重要事項説明書");
+    grp("土地");
+    var shp = has ? currentShape() : null, surveyed = shp && shp.ok ? shp.area : null, stated = docs.map(function (d) { return d.fields && d.fields.surveyArea; }).filter(Boolean)[0] || null;
+    row("土地面積（登記）", hon.length && sum.hon ? m2t(sum.hon) + "（" + hon.length + "筆）" + '<span class="src">登記事項証明書</span>' : null, "登記事項証明書（土地）");
+    var landDoc = (m.land || []).filter(function (x) { return x.type !== "touki" && x.type !== "sokuryo"; })[0];
+    if (landDoc) { landDoc.k = "land"; row("土地面積（資料記載）", esc(landDoc.value) + "㎡" + src(landDoc)); }
+    row("土地面積（実測）", surveyed || stated ? m2t(surveyed || stated) + '<span class="src">地積測量図' + (surveyed ? "の座標から計算" : "の記載") + "</span>" : null, "地積測量図");
+    row("私道負担", sum.shi ? m2t(sum.shi) + "（持分換算 " + n2(sum.shiShare) + "㎡）" + '<span class="src">登記事項証明書</span>' : fv("shido"), "登記事項証明書・重要事項説明書");
+    row("地目", hon.length && hon.some(function (p) { return p.chimoku; }) ? hon.map(function (p) { return esc(p.chimoku || "?"); }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join("・") + '<span class="src">登記事項証明書</span>' : fv("chimoku"), "登記事項証明書");
+    row("土地の権利", fv("kenri"), "マイソク・重要事項説明書");
+    row("接道", fv("road"), "重要事項説明書・現地");
+    grp("建物");
+    row("建物面積", sum.floor ? m2t(sum.floor) + "（" + bldgs.length + "棟）" + '<span class="src">登記事項証明書</span>' : fv("bldg", "㎡") || fv("senyu", "㎡"), "登記事項証明書（建物）");
+    row("構造・階数", (bldgs.length && bldgs[0].structure ? esc(bldgs[0].structure) + '<span class="src">登記事項証明書</span>' : fv("structure")) ? (bldgs.length && bldgs[0].structure ? esc(bldgs[0].structure) + '<span class="src">登記事項証明書</span>' : fv("structure")) + (first("floors") ? "　" + esc(first("floors").value) : "") : null, "登記事項証明書（建物）");
+    row("建築年月", bldgs.length && bldgs[0].newBuilt ? esc(bldgs[0].newBuilt) + '<span class="src">登記事項証明書</span>' : fv("built"), "登記事項証明書・検査済証");
+    row("間取り", fv("madori"), "マイソク");
+    grp("法令上の制限");
+    row("区域区分", sv ? (sv.kuiki ? esc(sv.kuiki.name) : sv.toshiKeikaku ? "非線引き都市計画区域" : "—") + '<span class="src">都市計画データ（01）</span>' : null, "所在地の入力");
+    row("用途地域", sv ? (y ? esc(y.name) : isChosei() ? "指定なし（市街化調整区域）" : "指定なし") + (first("youto") && y && first("youto").value.indexOf(y.name.slice(0, 2)) < 0 ? '<span class="src">資料の記載：' + esc(first("youto").value) + "（要確認）</span>" : "") : fv("youto"), "所在地の入力・重要事項説明書");
+    row("建ぺい率／容積率", y && (y.kenpei > 0 || y.youseki > 0) ? (y.kenpei > 0 ? y.kenpei + "%" : "—") + "／" + (y.youseki > 0 ? y.youseki + "%" : "—") + '<span class="src">都市計画データ（01）</span>' : first("kenpei") || first("yoseki") ? (first("kenpei") ? esc(first("kenpei").value) + "%" : "—") + "／" + (first("yoseki") ? esc(first("yoseki").value) + "%" : "—") + src(Object.assign(first("kenpei") || first("yoseki"), { k: first("kenpei") ? "kenpei" : "yoseki" })) + (isChosei() ? '<span class="src">市街化調整区域：許可の内容・市の基準も確認</span>' : "") : isChosei() ? "市街化調整区域（許可の内容による）" : null, "重要事項説明書・役所");
+    row("防火の指定", sv ? (sv.bouka && sv.bouka.state === "yes" ? esc(sv.bouka.name) : sv.bouka && sv.bouka.state === "nodata" ? null : "指定なし") : null, "役所");
+    grp("取引");
+    row("価格", fv("price", "万円"), "マイソク・売買契約書");
+    row("現況", fv("genkyo"), "マイソク・現地");
+    row("引渡し", fv("hikiwatashi"), "マイソク");
+    var h = '<div class="tablewrap"><table class="kv gaiyou"><tbody>' + rows.map(function (r) {
+      return r.grp ? '<tr class="grp"><th colspan="2">' + r.grp + "</th></tr>" : "<tr><th>" + r.k + "</th><td" + (r.v.miss ? ' class="miss"' : "") + ">" + r.v.h + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    var nMiss = rows.filter(function (r) { return r.v && r.v.miss; }).length;
+    h += '<p class="muted small">' + (has ? "読み込んだ資料 " + docs.length + "件と" : "物件資料は未読込です。") + "所在地の都市計画データから作成しています。" + (nMiss ? "「未入力」「資料不十分」の項目（" + nMiss + "件）は、かっこ内の資料を読み込むか、原本・現地で確認してください。" : "") + "</p>";
+    $("gaiyou").innerHTML = h;
+    var d = new Date(), ds = d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日";
+    $("printHead").textContent = "作成日 " + ds + (ST.pt ? "　所在地 " + ST.pt.label : "");
+  }
+
   // ---------------------------------------------------------------- 05〜07 まとめ
   function parcelDocs() { return ST.docs.filter(function (d) { return d.type !== "lease"; }); }
   function parcels() { return T.judgeParcels(parcelDocs(), {}, []); }
-  function renderAll() { renderArea(); renderRights(); renderShape(); if (RX.M && !$("rentanBody").hidden) { renderRentanInputs(); renderRentanChecks(); } }
+  function renderAll() { renderGaiyou(); renderArea(); renderRights(); renderShape(); if (RX.M && !$("rentanBody").hidden) { renderRentanInputs(); renderRentanChecks(); } }
 
   var CHECK_FIELDS = [["land", "土地面積", "㎡"], ["bldg", "建物面積", "㎡"], ["senyu", "専有面積", "㎡"], ["chimoku", "地目"], ["kenri", "土地の権利"], ["shido", "私道負担"], ["structure", "構造"], ["built", "建築年月"], ["price", "価格", "万円"]];
   function renderArea() {

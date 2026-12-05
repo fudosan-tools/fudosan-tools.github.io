@@ -67,6 +67,9 @@
   table.souba.rent th .s { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
   table.souba.rent .nw, table.souba.rent td .s, table.souba.rent th:not(:first-child) { white-space: nowrap; }
   @media (max-width: 520px) { table.souba.rent { font-size: 12px; } table.souba.rent th, table.souba.rent td { padding-left: 2px; padding-right: 2px; } table.souba.rent td .s, table.souba.rent th .s { font-size: 10.5px; } }
+  .bus-box { border-left: 4px solid #2f5d8a; background: #eef3f8; padding: 10px 12px; margin: 10px 0; }
+  .bus-box table.souba.rent { background: #fff; }
+  @media (max-width: 520px) { .bus-box { padding: 8px 4px 8px 6px; border-left-width: 3px; } .bus-box table.souba.rent { font-size: 11.5px; } .bus-box table.souba.rent td .s, .bus-box table.souba.rent th .s { font-size: 10px; } }
   table.souba.rent tr.sum td { font-weight: 700; border-top: 1px solid var(--rule-strong); }
   table.souba .nw, table.souba td b { white-space: nowrap; }
   @media (max-width: 520px) { table.souba { font-size: 13px; } table.souba th, table.souba td { padding-left: 4px; padding-right: 4px; } table.souba td .s { font-size: 11px; } }
@@ -91,7 +94,38 @@
   .status { font-size: 13px; color: var(--ink-2); min-height: 1.5em; }
   .src-line { font-size: 12px; color: var(--muted); margin: 6px 0 10px; line-height: 1.7; }
   .notes li { margin: 4px 0; font-size: 13px; }
-  @media print { #map, #rmap { height: 280px; } .jump, .drop, .drive, .no-print { display: none !important; } }
+  table.gaiyou th { width: 9em; white-space: nowrap; }
+  table.gaiyou td .src { display: block; font-size: 11.5px; color: var(--muted); }
+  table.gaiyou td.miss { color: var(--caution); }
+  table.gaiyou tr.grp th { background: var(--sheet, #f3f1ec); color: var(--ink); font-weight: 700; text-align: left; letter-spacing: .05em; }
+  .print-head { display: none; }
+  /* 印刷：A4。00 物件概要が1ページ目、ほかの項目はそれぞれ新しいページから。表・図の途中では切らず、入らなければ区切りのいい所（表と表の間）で次のページへ */
+  @page { size: A4; margin: 11mm 11mm 12mm; }
+  @media print {
+    #map, #rmap { height: 250px; }
+    .jump, .drop, .drive, .no-print { display: none !important; }
+    body { font-size: 9.5pt; line-height: 1.55; }
+    .page-head { margin: 0 0 6px; } .page-head h1 { font-size: 18pt; margin: 0; } .page-head .lead { display: none; }
+    .print-head { display: block; font-size: 9pt; color: #444; margin: 2px 0 0; }
+    h2 { break-before: page; page-break-before: always; break-after: avoid; page-break-after: avoid; margin: 0 0 8px; font-size: 15pt; padding-bottom: 4px; }
+    h2#s0 { break-before: auto; page-break-before: auto; margin-top: 6px; }
+    h3, h3.rent-h { break-after: avoid; page-break-after: avoid; margin: 10px 0 4px; font-size: 11pt; }
+    thead { display: table-header-group; }
+    p.mk-legend, .rent-h + p { break-after: avoid; page-break-after: avoid; }
+    table, tr, .figures, .figure, .bus-box, .chosei-flag, .verdict, .note, #map, #rmap, .shape-wrap, svg, img, .rlegend, .kv { break-inside: avoid; page-break-inside: avoid; }
+    table.checks { break-inside: auto; page-break-inside: auto; }
+    .tablewrap { overflow: visible !important; }
+    table { font-size: 8.8pt; } table th, table td { padding-top: 3px !important; padding-bottom: 3px !important; }
+    td .s, .kv td .s, table.souba td .s { font-size: 7.8pt; }
+    .small, .muted.small, .src-line { font-size: 8pt; line-height: 1.5; }
+    .two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-top: 6px; }
+    .figure .v { font-size: 15pt; }
+    .notes li { font-size: 8.3pt; margin: 2px 0; }
+    .empty { font-size: 0 !important; padding: 6px 0 !important; border: 0 !important; background: none !important; }
+    .empty::after { content: "データ未入力（該当する資料・情報がありません）"; font-size: 9.5pt; color: #8a5a00; }
+    button.del { display: none !important; } select { appearance: none; -webkit-appearance: none; border: 0 !important; background: none !important; padding: 0 !important; }
+    table.gaiyou { font-size: 9.6pt; } table.gaiyou td .src { font-size: 7.8pt; }
+  }
 </style>
 </head>
 <body>
@@ -100,11 +134,16 @@
   <header class="page-head">
     <div class="eyebrow">査定シート<span class="beta">β版</span></div>
     <h1>査定β版</h1>
+    <p class="print-head" id="printHead"></p>
     <p class="lead">所在地を入力すると、都市計画（区域区分・用途地域・建ぺい率・容積率等）、周辺の取引相場、市街化調整区域の場合は連たんの目安を一覧で表示します。登記事項証明書・賃貸借契約書・公図・地積測量図などの物件資料（PDF・画像・Googleドライブ）を読み込むと、面積・権利関係・土地形状を整理します。</p>
     <nav class="jump no-print" aria-label="項目">
-      <a href="#s1">所在地・都市計画</a><a href="#s2">周辺相場</a><a href="#s3">調整区域・連たん</a><a href="#s4">物件資料</a><a href="#s5">面積</a><a href="#s6">権利関係</a><a href="#s7">土地形状</a><a href="#s8">算出方法と注記</a>
+      <a href="#s0">物件概要</a><a href="#s1">所在地・都市計画</a><a href="#s2">周辺相場</a><a href="#s3">調整区域・連たん</a><a href="#s4">物件資料</a><a href="#s5">面積</a><a href="#s6">権利関係</a><a href="#s7">土地形状</a><a href="#s8">算出方法と注記</a>
     </nav>
   </header>
+
+  <!-- 00 物件概要（印刷すると1ページ目） -->
+  <h2 id="s0"><span class="no">00</span>物件概要</h2>
+  <div id="gaiyou"><div class="empty">所在地を入力するか、物件資料を読み込むと表示します。</div></div>
 
   <!-- 01 所在地・都市計画 -->
   <h2 id="s1"><span class="no">01</span>所在地・都市計画</h2>
@@ -229,10 +268,10 @@
 <script src="../物件ノート/drive.js"></script>
 <script src="../物件調査/survey_core.js"></script>
 <script src="../接道/setsudou.js"></script>
-<script src="satei_core.js?v=20261205r"></script>
-<script src="rentan_core.js?v=20261205r"></script>
-<script src="rent_est.js?v=20261205r"></script>
+<script src="satei_core.js?v=20261205x"></script>
+<script src="rentan_core.js?v=20261205x"></script>
+<script src="rent_est.js?v=20261205x"></script>
 <script src="reader.js"></script>
-<script src="satei.js?v=20261205r"></script>
+<script src="satei.js?v=20261205x"></script>
 </body>
 </html>

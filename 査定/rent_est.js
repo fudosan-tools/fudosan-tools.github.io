@@ -63,6 +63,48 @@
       var raw = tmed(a) / tmed(b);
       return { rel: Math.min(1.8, Math.max(0.6, raw)), raw: raw, lab: "市街化調整区域の土地の面積あたり", n: a.length, clamped: raw < 0.6 || raw > 1.8 };
     }
+    // 査定β版だけ：バス便の判定。範囲内の取引のうち、最寄駅まで徒歩30分以上（国のデータの「30分〜60分」以上）の割合
+    function busShare(rows) {
+      var known = (rows || []).filter(function (r) { return r.walk != null && r.walk > 0; });
+      if (known.length < 20) return null;
+      var far = known.filter(function (r) { return r.walk >= 30; }), st = {};
+      known.forEach(function (r) { if (r.station) st[r.station] = (st[r.station] || 0) + 1; });
+      return { share: far.length / known.length, n: known.length, far: far.length, stations: Object.keys(st).sort(function (a, b) { return st[b] - st[a]; }).slice(0, 3) };
+    }
+    // 査定β版だけ：バス便の目安。駅近の募集相場に合わせる係数（地域係数）をかけず、
+    // 国の統計（市区・2023年・入居中の貸家を含む中央値）に、範囲の戸建（土地と建物）の売買単価 ÷ 市区の戸建の単価を、立地補正と同じ指数でかける
+    function houseRel(rows, cityRows, code) {
+      var pick = function (rs) { return rs.filter(function (r) { return r.type === "宅地(土地と建物)" && r.unit > 0 && r.cp !== "調整区域"; }).map(function (r) { return r.unit; }); };
+      var a = pick((rows || []).filter(function (r) { return r.city === code; })), b = pick(cityRows || []);
+      if (a.length < 10 || b.length < 30) return null;
+      var raw = tmed(a) / tmed(b);
+      return { rel: Math.min(1.8, Math.max(0.4, raw)), raw: raw, n: a.length };
+    }
+    function estimateBus(code, ctx) {
+      var r = cityOf(code); if (!r || !RCO) return null;
+      var v = r.d.v; if (!v["00"]) return null;
+      var H = ctx ? houseRel(ctx.rows, ctx.cityRows, code) : null, rel = H ? H.rel : 1;
+      var PV = (RC.c[code.slice(0, 2) + "000"] || {}).v || {}, NV = (RC.c["00000"] || {}).v || {};
+      var cell = function (b, a) {
+        var x = v[String(b) + a];
+        if (b === 0 || (x && x[0] >= RENT_LOCAL)) return x ? { x: x, ratio: 1 } : null;
+        var base = v["0" + a]; if (!base || base[0] < RENT_FEW) return null;
+        var Ws = [PV, NV];
+        for (var i = 0; i < Ws.length; i++) { var W = Ws[i], xb = W[String(b) + a], x0 = W["0" + a]; if (xb && x0 && xb[0] >= RENT_FEW && x0[3] > 0) return { x: base, ratio: xb[3] / x0[3], borrow: true }; }
+        return null;
+      };
+      var cols = KINDS.map(function (k) {
+        var b = k[0], prev = null;
+        return RENT_G.map(function (_, g) {
+          var c = cell(b, g + 1); if (!c) { prev = null; return null; }
+          var m = c.ratio * Math.pow(rel, RCO.g[g].beta), x = c.x, low = prev != null && g > 0 ? prev * RENT_STEP[g - 1] : 0, up = x[3] * m < low;
+          if (up) m = low / x[3];
+          prev = x[3] * m;
+          return { v: x[3] * m, lo: x[2] * m, hi: x[4] * m, borrow: !!c.borrow, up: up };
+        });
+      });
+      return { H: H, cols: cols };
+    }
     var RANK = null;
     function rankOf(code) {
       if (!RANK) {
@@ -123,7 +165,7 @@
       out.rank = r.pref ? null : rankOf(code);
       return out;
     }
-    return { estimate: estimate, choseiRel: choseiRel, cityOf: cityOf, areaOf: areaOf, placeRel: placeRel, RC: RC, RF: RF, RCO: RCO };
+    return { estimate: estimate, estimateBus: estimateBus, busShare: busShare, houseRel: houseRel, choseiRel: choseiRel, cityOf: cityOf, areaOf: areaOf, placeRel: placeRel, RC: RC, RF: RF, RCO: RCO };
   }
 
   var API = { make: make, RENT_STEP: RENT_STEP, RENT_LOCAL: RENT_LOCAL, RENT_G: RENT_G, KINDS: KINDS };
