@@ -153,6 +153,7 @@
   async function soubaRun(my) {
     try {
       if (!window.SOUBA_INDEX) await script("../相場マップ試作/web/data/index.js");
+      if (!window.RENT_CITY) await Promise.all(["rent_city.js", "rent_factor.js", "rent_coef.js"].map(function (f) { return script("../相場マップ試作/web/data/" + f).catch(function () {}); }));
       var IX = window.SOUBA_INDEX;
       if (!CITY_INFO) { CITY_INFO = []; IX.prefs.forEach(function (p) { p.cities.forEach(function (c) { CITY_INFO.push({ code: c[0], name: c[1], n: c[2], bbox: c[4] }); }); }); }
       $("soubaPeriod").textContent = "対象期間 " + IX.from[0] + "年第" + IX.from[1] + "四半期〜" + IX.to[0] + "年第" + IX.to[1] + "四半期、データ作成 " + IX.built;
@@ -194,7 +195,59 @@
       if (land && land.normal.med && land.chosei.med) h += '<p class="small">土地の坪単価の比較：市街化調整区域は通常の約 <b>' + Math.round(land.chosei.med / land.normal.med * 100) + "%</b>（中央値どうし）。</p>";
       if (land && land.chosei.nAll < C.MIN_N) h += '<p class="muted small">市街化調整区域の土地の取引が' + C.MIN_N + "件未満です。集計範囲を広げて確認してください。</p>";
     }
+    h += rentHtml(res);
     $("souba").innerHTML = h;
+  }
+  // ---- 賃料相場（想定家賃）：相場マップと同じ計算（rent_est.js）。対象の市区は査定地点の町の市区
+  var RENT = null;
+  function man(v) { return v == null ? "—" : (v / 1e4).toFixed(1) + "万円"; }
+  function rentHtml(res) {
+    if (!window.SateiRent || !window.RENT_CITY) return '<h3 class="rent-h">賃料相場（想定家賃）</h3><p class="muted">家賃のデータを読み込めませんでした。</p>';
+    if (!RENT) RENT = window.SateiRent.make({ RC: window.RENT_CITY, RF: window.RENT_FACTOR, RCO: window.RENT_COEF, tmed: C.tmed });
+    var cnt = {}; (res.rows || []).forEach(function (r) { cnt[r.city] = (cnt[r.city] || 0) + 1; });
+    var code = res.here ? res.here.split("|")[0] : Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; })[0];
+    if (!code) return "";
+    var info = CITY_INFO.filter(function (i) { return i.code === code; })[0], cname = info ? info.name : code;
+    var cityRows = CITY[code] ? CITY[code].rows : null;
+    var E = RENT.estimate(code, { rows: res.rows, cityRows: cityRows }, cname);
+    if (!E) return '<h3 class="rent-h">賃料相場（想定家賃）</h3><p class="muted">この市区町村の家賃の統計がありません。</p>';
+    if (!E.cols) return '<h3 class="rent-h">賃料相場（想定家賃・' + esc(E.name) + '）</h3><p class="muted">該当する数値がありません。</p>';
+    var G = window.SateiRent.RENT_G, KD = window.SateiRent.KINDS, cho = isChosei();
+    var h = '<h3 class="rent-h">賃料相場（想定家賃・' + esc(E.name) + '）<span>現在募集する場合・月額・管理費除く' + (E.P ? "・立地補正：この範囲の売買単価" : "") + "</span></h3>";
+    if (cho) h += '<p class="chosei-flag" style="margin-top:0">家賃の統計には市街化調整区域の区分がないため、下の表は<b>' + esc(E.name) + '全体（市街化区域等）の水準</b>です。調整区域の参考は表の下に書いています。</p>';
+    h += '<div class="tablewrap"><table class="souba rent"><thead><tr><th>間取り<span class="s">面積の目安</span></th>' + KD.map(function (k) { return "<th>" + k[1] + '<span class="s">主な賃料帯</span></th>'; }).join("") + "</tr></thead><tbody>" +
+      G.map(function (g, i) { return "<tr><td>" + g[0] + '<span class="s">' + g[1] + "</span></td>" + E.cols.map(function (col) { var x = col[i];
+        return x ? '<td><span class="nw"><b>' + man(x.v) + "</b>" + (x.borrow ? "＊" : "") + (x.up ? "†" : "") + '</span><span class="s">' + (x.lo / 1e4).toFixed(1) + "〜" + (x.hi / 1e4).toFixed(1) + "</span></td>" : '<td class="muted">—</td>'; }).join("") + "</tr>"; }).join("") +
+      "</tbody></table></div>";
+    if (cho) {
+      var CR = RENT.choseiRel(res.rows, cityRows);
+      if (CR && !CR.short && E.P && CR.rel >= E.P.rel) h += '<p class="muted small">市街化調整区域の参考：範囲内の調整区域の土地の単価（' + CR.n + "件）は" + esc(cname) + "全体の" + CR.raw.toFixed(2) + "倍ですが、上の表はすでに立地補正の下限（" + E.P.rel.toFixed(2) + "倍）まで下げているため、同じ計算では差が出ません。調整区域の貸家の家賃は上の表より低い可能性があります。近くの募集事例で必ず確認してください。</p>";
+      else if (CR && !CR.short) {
+        var EC = RENT.estimate(code, { rows: res.rows, cityRows: cityRows, P: CR }, cname);
+        h += '<p class="small" style="margin:10px 0 4px"><b>市街化調整区域の参考</b>（全建て方・月額）</p><div class="tablewrap"><table class="souba rent"><thead><tr><th>間取り</th><th>通常（市街化区域等）</th><th class="cho">市街化調整区域（参考）</th></tr></thead><tbody>' +
+          G.map(function (g, i) { var a = E.cols[0][i], b = EC.cols[0][i]; return "<tr><td>" + g[0] + "</td><td>" + (a ? "<b>" + man(a.v) + "</b>" : "—") + '</td><td class="cho">' + (b ? "<b>" + man(b.v) + "</b>" : "—") + "</td></tr>"; }).join("") + "</tbody></table></div>";
+        h += '<p class="muted small">調整区域の参考値＝通常の想定家賃の計算に、範囲内の市街化調整区域の土地の単価（' + CR.n + "件）が" + esc(cname) + "全体の土地の単価（調整区域を除く）の" + CR.raw.toFixed(2) + "倍であることを、相場マップの立地補正と同じ式で反映したもの" + (CR.clamped ? "（補正は下限の0.6倍で止めています）" : "") + "です。家賃の実例ではありません。調整区域の貸家は数が少ないため、近くの募集事例で必ず確認してください。</p>";
+      } else h += '<p class="muted small">範囲内の市街化調整区域の土地の取引が10件未満のため、調整区域の参考の家賃は出していません（集計範囲を広げると出る場合があります）。</p>';
+    }
+    // 賃貸需要
+    if (E.demand) {
+      var f = function (n) { return n ? n.toLocaleString() : "—"; };
+      h += '<p class="small" style="margin:12px 0 4px"><b>賃貸需要</b>（' + esc(E.name) + "・民営借家に住む世帯数）</p>";
+      h += '<div class="tablewrap"><table class="souba rent dem"><thead><tr><th>間取り<span class="s">面積の目安</span></th>' + E.demand.kinds.map(function (k) { return "<th>" + k + "</th>"; }).join("") + "</tr></thead><tbody>" +
+        E.demand.rows.map(function (r) { return '<tr' + (r[0] === "合計" ? ' class="sum"' : "") + "><td>" + r[0] + (r[1] ? '<span class="s">' + r[1] + "</span>" : "") + "</td>" + r[2].map(function (n) { return "<td>" + f(n) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>";
+      if (E.rank) {
+        var rk = function (a) { return a[0].toLocaleString() + "位／" + a[1].toLocaleString(); };
+        h += '<p class="small" style="margin:4px 0">世帯数の順位：' + (E.rank.grp ? esc(E.rank.grp[2]) + "内 " + rk(E.rank.grp) + "区、" : "") + esc((RENT.RC.c[code.slice(0, 2) + "000"] || { name: "都道府県" }).name) + "内 " + rk(E.rank.pref) + "、全国 " + rk(E.rank.nat) + "</p>";
+      }
+    }
+    var RCO = RENT.RCO;
+    h += '<p class="muted small">想定家賃＝国の統計（' + esc(E.name) + "・2023年・該当する建て方・面積帯の家賃の中央値）×地域係数" + (E.P ? "×立地補正" : "") + "。地域係数は、" + esc(RCO.asOf) + "時点の募集物件の相場（全国" + RCO.nStation + "駅・駅徒歩10分以内・管理費除く）に合わせ、地域・間取りごとに調整したものです" + (E.coefRef ? "（" + esc(E.reg) + "は近隣地域の係数から推計した参考値）" : "") + "。" +
+      (E.P ? "立地補正は、この範囲の売買単価（" + esc(E.P.lab) + "・" + E.P.n + "件）が" + esc(cname) + "全体の" + E.P.rel.toFixed(2) + "倍であることを反映しています（補正は0.6〜1.8倍の範囲）。" : "範囲内の売買取引が少ないため、立地補正はしていません。") +
+      "「主な賃料帯」は半数の住戸が含まれる範囲（中央50%・万円）の目安です。「RC・S造等」は鉄筋コンクリート造・鉄骨造等の共同住宅、「木造アパート」は木造の共同住宅、「一戸建」は一戸建の貸家です。" +
+      (E.borrowed ? "＊印は、この市区の戸数が" + window.SateiRent.RENT_LOCAL.toLocaleString() + "戸未満のため、都道府県（不足する場合は全国）の建て方ごとの家賃比をかけて算出した値です。" : "") +
+      (E.lifted ? "†印は、一つ狭い間取りより低く算出されたため、一定倍率に調整した値です。" : "") +
+      "築年数・駅距離・設備の差は反映していません。相場マップの想定家賃と同じ計算です。出典：" + esc(RENT.RC.meta.src) + " 第130表（民営借家）。</p>";
+    return h;
   }
   $("kmSeg").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-km]"); if (!b) return;

@@ -53,7 +53,7 @@
   function soubaAround(cities, pt, km, years) {
     var tc = townsInCircle(cities, pt, km), rows = [];
     cities.forEach(function (c) { c.rows.forEach(function (r) { if (tc.inside[r.k] != null) rows.push(r); }); });
-    var out = { towns: Object.keys(tc.inside).length, here: tc.here, km: km, byType: {} };
+    var out = { towns: Object.keys(tc.inside).length, here: tc.here, km: km, byType: {}, rows: rows };
     SOUBA_TYPES.forEach(function (T) {
       var S = { type: T.type, src: "all", year: years, station: "", walk: "", area: "", plan: "", struct: "", age: "", shape: "", road: "", width: "", front: "", cp: "", jijo: "", house: "" };
       var hit = rows.filter(function (r) { return C.pass(r, S); });
