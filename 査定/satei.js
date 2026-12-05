@@ -39,8 +39,8 @@
     pin = ring = ring100 = null;
     if (!ST.pt) return;
     var ll = [ST.pt.lat, ST.pt.lng];
-    ring = L.circle(ll, { radius: +ST.km * 1000, color: "#44c8ff", weight: 1.5, fillColor: "#44c8ff", fillOpacity: 0.07, interactive: false }).addTo(map);
-    ring100 = L.circle(ll, { radius: 100, color: "#1ed3a6", weight: 1.2, dashArray: "3 4", fill: false, interactive: false }).addTo(map);
+    ring = L.circle(ll, { radius: +ST.km * 1000, color: "#44c8ff", weight: 1.5, fillColor: "#44c8ff", fillOpacity: 0.07, interactive: false, className: "sx-ring" }).addTo(map);
+    ring100 = L.circle(ll, { radius: 100, color: "#1ed3a6", weight: 1.2, dashArray: "3 4", fill: false, interactive: false, className: "sx-ring100" }).addTo(map);
     pin = L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: "sx-pin", iconSize: [64, 64], iconAnchor: [32, 32],
       html: '<span class="pulse"></span><span class="xh h"></span><span class="xh v"></span><span class="dot"></span>' }) }).addTo(map);
   }
@@ -241,9 +241,11 @@
       var wOf = function (x) { return x.walk != null ? x.walk : x.d * 1.3; }, b0 = K.stops.slice().sort(function (a, b) { return wOf(a) - wOf(b); })[0];
       h += '<p class="muted small">駅まで徒歩' + BUSE.walkMin(K.stas[0].walk) + "分のため、バスの一覧は省略しています（最寄りのバス停：" + esc(b0.name) + "〔" + esc(BUSE.opShort(b0.op)) + "〕徒歩" + BUSE.walkMin(b0.walk != null ? b0.walk : b0.d * 1.3) + "分）。</p>";
     } else {
-      h += '<div class="tablewrap"><table class="kotsu bus"><thead><tr><th>バス停<span class="s">会社</span></th><th class="num">徒歩</th><th>行き先の駅・乗車の目安<span class="s">駅まで合計は待ち時間を除く</span></th></tr></thead><tbody>';
-      K.stops.forEach(function (b) {
+      var bHead = '<div class="tablewrap"><table class="kotsu bus"><thead><tr><th>バス停<span class="s">会社</span></th><th class="num">徒歩</th><th>行き先の駅・乗車の目安<span class="s">駅まで合計は待ち時間を除く</span></th></tr></thead><tbody>', SHOW = 3;
+      h += bHead;
+      K.stops.forEach(function (b, bi) {
         var w = b.walk != null ? b.walk : b.d * 1.3, wm = BUSE.walkMin(w);
+        if (bi === SHOW) h += '</tbody></table></div><details class="kotsu-more"><summary>ほかのバス停を表示（' + (K.stops.length - SHOW) + '件）</summary>' + bHead;
         h += '<tr><td><a href="' + esc(ttLink(b)) + '" target="_blank" rel="noopener"><b>' + esc(b.name) + '</b></a><span class="s">' + esc(BUSE.opShort(b.op)) + '</span></td><td class="num">' + (b.walk != null ? walkTxt(b.walk) : walkTxt(null, b.d)) + "</td><td>";
         var gos = b.go.filter(function (g) { return g.km != null; }); if (!gos.length) gos = b.go;
         if (!gos.length) h += '<span class="muted">駅へ行く系統を特定できません</span>';
@@ -254,7 +256,7 @@
         });
         h += "</td></tr>";
       });
-      h += "</tbody></table></div>";
+      h += "</tbody></table></div>" + (K.stops.length > SHOW ? "</details>" : "");
       h += '<p class="note caution small">バスの<b>本数</b>は、国の公開データ（2022年）に入っていません。多くのバス会社は時刻表を公開データにしていないため、バス停名のリンク（時刻表の検索）か各社の時刻表で、平日朝の本数を確認してください。</p>';
     }
     h += '<p class="muted small">徒歩＝地理院の道路の線でたどった道のりを80m＝1分として計算（1分未満は切り上げ。不動産の表示に関する公正競争規約施行規則 第9条）。駅は駅のホームの線まで、バス停は停留所の地点まで。' +
@@ -315,7 +317,7 @@
     if (cho) h += '<p class="chosei-flag" style="margin-top:0">家賃の統計には市街化調整区域の区分がないため、下の表は<b>' + esc(E.name) + '全体（市街化区域等）の水準</b>です。調整区域の参考は表の下に書いています。</p>';
     h += '<div class="tablewrap"><table class="souba rent"><thead><tr><th>間取り<span class="s">面積の目安</span></th>' + KD.map(function (k) { return "<th>" + k[1] + '<span class="s">主な賃料帯</span></th>'; }).join("") + "</tr></thead><tbody>" +
       G.map(function (g, i) { return "<tr><td>" + g[0] + '<span class="s">' + g[1] + "</span></td>" + E.cols.map(function (col) { var x = col[i];
-        return x ? '<td><span class="nw"><b>' + man(x.v) + "</b>" + (x.borrow ? "＊" : "") + (x.up ? "†" : "") + '</span><span class="s">' + (x.lo / 1e4).toFixed(1) + "〜" + (x.hi / 1e4).toFixed(1) + "</span></td>" : '<td class="muted">—</td>'; }).join("") + "</tr>"; }).join("") +
+        return x ? '<td><span class="nw"><b>' + man(x.v) + "</b>" + (x.borrow ? '<span class="tg">県の比率</span>' : "") + (x.up ? '<span class="tg">補正</span>' : "") + '</span><span class="s">' + (x.lo / 1e4).toFixed(1) + "〜" + (x.hi / 1e4).toFixed(1) + "</span></td>" : '<td class="muted">—</td>'; }).join("") + "</tr>"; }).join("") +
       "</tbody></table></div>";
     // バス便：範囲内の取引の半分以上が最寄駅まで徒歩30分以上なら、駅近の募集相場に合わせた上の表は高めに出るので、バス便の目安を出す
     var BS = RENT.busShare(res.rows);
@@ -325,7 +327,7 @@
         '<p class="small" style="margin:0 0 6px">上の表は<b>駅徒歩10分以内の募集相場</b>に合わせた計算のため、バス便の地域では高めに出ます。バス便の地域は下の目安を優先してください。</p>';
       if (BE) h += '<div class="tablewrap"><table class="souba rent"><thead><tr><th>間取り<span class="s">面積の目安</span></th>' + KD.map(function (k) { return "<th>" + k[1] + '<span class="s">主な賃料帯</span></th>'; }).join("") + "</tr></thead><tbody>" +
         G.map(function (g, i) { return "<tr><td>" + g[0] + '<span class="s">' + g[1] + "</span></td>" + BE.cols.map(function (col) { var x = col[i];
-          return x ? '<td class="bus"><span class="nw"><b>' + man(x.v) + "</b>" + (x.borrow ? "＊" : "") + '</span><span class="s">' + (x.lo / 1e4).toFixed(1) + "〜" + (x.hi / 1e4).toFixed(1) + "</span></td>" : '<td class="muted">—</td>'; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>" +
+          return x ? '<td class="bus"><span class="nw"><b>' + man(x.v) + "</b>" + (x.borrow ? '<span class="tg">県の比率</span>' : "") + '</span><span class="s">' + (x.lo / 1e4).toFixed(1) + "〜" + (x.hi / 1e4).toFixed(1) + "</span></td>" : '<td class="muted">—</td>'; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>" +
         '<p class="muted small">バス便の目安＝国の統計（' + esc(E.name) + "・2023年・入居中の貸家を含む家賃の中央値）" + (BE.H ? "×この範囲の戸建の売買単価（" + BE.H.n + "件）が" + esc(cname) + "全体の" + BE.H.raw.toFixed(2) + "倍であることの反映（上の表の立地補正と同じ式" + (BE.H.raw < 0.4 ? "・下限0.4倍" : "") + "）" : "") + "。駅近の募集相場に合わせる地域係数はかけていません。築年数・設備・バス停までの距離の差は反映していないため、近くの募集事例で確認してください。</p>";
       h += "</div>";
     }
@@ -354,8 +356,8 @@
     h += '<p class="muted small">想定家賃＝国の統計（' + esc(E.name) + "・2023年・該当する建て方・面積帯の家賃の中央値）×地域係数" + (E.P ? "×立地補正" : "") + "。地域係数は、" + esc(RCO.asOf) + "時点の募集物件の相場（全国" + RCO.nStation + "駅・駅徒歩10分以内・管理費除く）に合わせ、地域・間取りごとに調整したものです" + (E.coefRef ? "（" + esc(E.reg) + "は近隣地域の係数から推計した参考値）" : "") + "。" +
       (E.P ? "立地補正は、この範囲の売買単価（" + esc(E.P.lab) + "・" + E.P.n + "件）が" + esc(cname) + "全体の" + E.P.rel.toFixed(2) + "倍であることを反映しています（補正は0.6〜1.8倍の範囲）。" : "範囲内の売買取引が少ないため、立地補正はしていません。") +
       "「主な賃料帯」は半数の住戸が含まれる範囲（中央50%・万円）の目安です。「RC・S造等」は鉄筋コンクリート造・鉄骨造等の共同住宅、「木造アパート」は木造の共同住宅、「一戸建」は一戸建の貸家です。" +
-      (E.borrowed ? "＊印は、この市区の戸数が" + window.SateiRent.RENT_LOCAL.toLocaleString() + "戸未満のため、都道府県（不足する場合は全国）の建て方ごとの家賃比をかけて算出した値です。" : "") +
-      (E.lifted ? "†印は、一つ狭い間取りより低く算出されたため、一定倍率に調整した値です。" : "") +
+      (E.borrowed ? "「県の比率」の札がある値は、この市区の戸数が" + window.SateiRent.RENT_LOCAL.toLocaleString() + "戸未満のため、都道府県（不足する場合は全国）の建て方ごとの家賃比をかけて算出した値です。" : "") +
+      (E.lifted ? "「補正」の札がある値は、一つ狭い間取りより低く算出されたため、一定倍率に調整した値です。" : "") +
       "築年数・駅距離・設備の差は反映していません。相場マップの想定家賃と同じ計算です。出典：" + esc(RENT.RC.meta.src) + " 第130表（民営借家）。</p>";
     return h;
   }
