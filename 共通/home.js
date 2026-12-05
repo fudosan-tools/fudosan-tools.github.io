@@ -11,7 +11,16 @@
   var $ = function (s) { return document.querySelector(s); };
   var grid = $("#grid"), dock = $("#dock"), editing = false, S;
 
-  function initial() { return { grid: [STORE], dock: FREE.slice(0, DOCK_MAX).concat([]), owned: [] }; }
+  function initial() { return { grid: [STORE], dock: FREE.slice(0, DOCK_MAX).concat([]), owned: [], featured: [] }; }
+  // 新しく目立たせたい道具（tools.js の feature）は、はじめて開いたときに1回だけホームの先頭へ置く。外したあとは戻さない
+  function placeFeatured() {
+    TOOLS.forEach(function (t) {
+      if (!t.feature || S.featured.indexOf(t.id) >= 0) return;
+      S.featured.push(t.id);
+      if (t.plan !== "free" && S.owned.indexOf(t.id) < 0) S.owned.push(t.id);
+      if (!onHome(t.id)) S.grid.unshift(t.id);
+    });
+  }
   // 保存された内容が壊れていても、知らない道具や重なりを取り除いて開けるようにする
   function clean(s) {
     var d = initial();
@@ -27,6 +36,7 @@
     out.grid = s.grid.filter(keep);
     if (out.grid.indexOf(STORE) < 0) out.grid.unshift(STORE);
     out.owned = (Array.isArray(s.owned) ? s.owned : []).filter(function (id) { return BY[id] && BY[id].plan !== "free"; });
+    out.featured = Array.isArray(s.featured) ? s.featured.filter(function (id) { return BY[id]; }) : [];
     return out;
   }
   function load() { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return clean(null); } }
@@ -45,13 +55,13 @@
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function glyph(t) {
-    if (t.icon && window.FUDOSAN_ICONS_READY) return '<img src="共通/icons/' + esc(t.icon) + '" alt="" draggable="false">';
-    return '<svg viewBox="0 0 32 32" aria-hidden="true">' + t.svg + "</svg>";
+    if (t.icon && window.FUDOSAN_ICONS_READY) return '<img src="共通/icons/' + esc(t.icon) + '" alt="" draggable="false">' + (t.accent ? '<span class="beta">β</span>' : "");
+    return '<svg viewBox="0 0 32 32" aria-hidden="true">' + t.svg + "</svg>" + (t.accent ? '<span class="beta">β</span>' : "");
   }
   var PLUS = { name: "道具を追加", svg: '<path d="M16 7v18M7 16h18"/>' };
   function appHtml(id) {
     var t = id === STORE ? PLUS : BY[id], href = id === STORE ? "#" : esc(t.path);
-    return '<a class="app' + (id === STORE ? " is-store" : "") + '" data-id="' + id + '" href="' + href + '" draggable="false">' +
+    return '<a class="app' + (id === STORE ? " is-store" : "") + (t.accent ? " accent" : "") + '" data-id="' + id + '" href="' + href + '" draggable="false">' +
       '<span class="tile">' + (id === STORE ? '<svg viewBox="0 0 32 32" aria-hidden="true">' + t.svg + "</svg>" : glyph(t)) +
       (id === STORE ? "" : '<span class="rm" role="button" aria-label="' + esc(t.name) + 'をホームから外す"></span>') +
       '</span><span class="nm">' + esc(t.short || t.name) + "</span></a>";
@@ -244,7 +254,7 @@
       var state = onHome(t.id) ? "on" : (t.plan === "free" || S.owned.indexOf(t.id) >= 0) ? "back" : "new";
       var btn = state === "on" ? '<span class="got">ホームにあります</span>'
         : '<button type="button" class="add' + (state === "new" ? " primary" : "") + '" data-add="' + t.id + '">' + (state === "new" ? "追加" : "ホームに戻す") + "</button>";
-      return '<li><span class="tile sm">' + glyph(t) + '</span><div class="tx"><b>' + esc(t.name) + '</b><span class="plan' + (t.plan === "free" ? " free" : "") + '">' + PLAN[t.plan] + "</span><p>" + esc(t.desc) + "</p></div>" + btn + "</li>";
+      return '<li><span class="tile sm' + (t.accent ? " accent" : "") + '">' + glyph(t) + '</span><div class="tx"><b>' + esc(t.name) + '</b><span class="plan' + (t.plan === "free" ? " free" : "") + '">' + PLAN[t.plan] + "</span><p>" + esc(t.desc) + "</p></div>" + btn + "</li>";
     }).join("");
   }
   function paintStore() {
@@ -291,6 +301,6 @@
   var d = new Date();
   $("#today").innerHTML = d.getFullYear() + "." + ("0" + (d.getMonth() + 1)).slice(-2) + "." + ("0" + d.getDate()).slice(-2) + "<small>" + "日月火水木金土".charAt(d.getDay()) + "曜日</small>";
 
-  S = load(); fillForCheck(); save(); render();
+  S = load(); placeFeatured(); fillForCheck(); save(); render();
   window.FUDOSAN_HOME = { state: function () { return JSON.parse(JSON.stringify(S)); }, clean: clean };
 })();

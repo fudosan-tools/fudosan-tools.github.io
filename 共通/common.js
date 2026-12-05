@@ -4,6 +4,7 @@
 (function () {
   "use strict";
   var TOOLS = [
+    ["satei", "査定β版", "査定/index.html"],
     ["map", "相場マップ", "相場マップ試作/web/index.html"],
     ["survey", "物件調査", "物件調査/index.html"],
     ["maisoku", "マイソク", "マイソク/index.html"],

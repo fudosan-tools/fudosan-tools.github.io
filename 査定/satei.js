@@ -1,0 +1,679 @@
+/* 査定β版の画面。所在地 → 都市計画・周辺相場・連たん、物件資料 → 面積・権利関係・土地形状。
+   計算は satei_core.js、資料の読み取りは reader.js（物件ノートと同じ処理）、都市計画は 物件調査/survey_core.js を使う。 */
+(function () {
+  "use strict";
+  var SC = window.SateiCore, C = window.SOUBA_CALC, X = window.BukkenExtract, T = window.BukkenTouki, K = window.Katachi, R = window.SateiReader;
+  var KEY = "fudosanSatei.v1", TSUBO = 3.30578;
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function n2(v, d) { return v == null || isNaN(v) ? "—" : (+v).toLocaleString("ja-JP", { minimumFractionDigits: d == null ? 2 : d, maximumFractionDigits: d == null ? 2 : d }); }
+  function m2t(v) { return v == null || isNaN(v) ? "—" : n2(v) + "㎡（" + n2(v / TSUBO) + "坪）"; }
+  function yenTxt(v) { return v == null ? "—" : v >= 1e4 && v % 100 === 0 ? (v / 1e4).toLocaleString("ja-JP", { maximumFractionDigits: 2 }) + "万円" : v.toLocaleString("ja-JP") + "円"; }
+  function newId() { return "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function script(src) {
+    return new Promise(function (ok, ng) { var s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = function () { ng(new Error("読み込めませんでした：" + src)); }; document.head.appendChild(s); });
+  }
+
+  // ---------------------------------------------------------------- 保存
+  var ST = { q: "", pt: null, km: "1", docs: [], coords: "", rx: null };
+  try { Object.assign(ST, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+  ST.docs = (ST.docs || []).filter(function (d) { return d && d.id; });
+  var PREVIEW = {};   // 資料の1ページ目の画像（保存しない）
+  function save() {
+    try {
+      var o = { q: ST.q, pt: ST.pt, km: ST.km, coords: ST.coords, rx: ST.rx, docs: ST.docs.map(function (d) { return Object.assign({}, d, { text: String(d.text || "").slice(0, 80000), again: (d.again || []).map(function (x) { return String(x).slice(0, 80000); }) }); }) };
+      localStorage.setItem(KEY, JSON.stringify(o));
+    } catch (e) { $("fileStatus").textContent = "端末の保存容量が足りないため、読み取り結果を保存できませんでした（画面を閉じると消えます）。"; }
+  }
+
+  // ---------------------------------------------------------------- 地図
+  var map = L.map("map", { scrollWheelZoom: true }).setView([35.45, 139.55], 11);
+  L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", { maxZoom: 19, maxNativeZoom: 18, minZoom: 5,
+    attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>' }).addTo(map);
+  var pin = null, ring = null, ring100 = null;
+  function drawPin() {
+    [pin, ring, ring100].forEach(function (l) { if (l) map.removeLayer(l); });
+    pin = ring = ring100 = null;
+    if (!ST.pt) return;
+    var ll = [ST.pt.lat, ST.pt.lng];
+    ring = L.circle(ll, { radius: +ST.km * 1000, color: "#b5452b", weight: 2, fill: false, interactive: false }).addTo(map);
+    ring100 = L.circle(ll, { radius: 100, color: "#2a4570", weight: 1.5, dashArray: "4 4", fill: false, interactive: false }).addTo(map);
+    pin = L.circleMarker(ll, { radius: 6, color: "#b5452b", weight: 2, fillColor: "#fff", fillOpacity: 1 }).addTo(map);
+  }
+  // 相場の集計範囲の円が入る大きさに地図を合わせる
+  function fitRing() { if (ST.pt) map.fitBounds(L.latLng(ST.pt.lat, ST.pt.lng).toBounds(+ST.km * 2000), { padding: [10, 10], maxZoom: 16 }); }
+  map.on("click", function (e) { setPoint(e.latlng.lat, e.latlng.lng, "地図で指定した地点", false); });
+
+  // ---------------------------------------------------------------- 住所検索（国土地理院）
+  var PREF_RE = /^(北海道|青森県|岩手県|宮城県|秋田県|山形県|福島県|茨城県|栃木県|群馬県|埼玉県|千葉県|東京都|神奈川県|新潟県|富山県|石川県|福井県|山梨県|長野県|岐阜県|静岡県|愛知県|三重県|滋賀県|京都府|大阪府|兵庫県|奈良県|和歌山県|鳥取県|島根県|岡山県|広島県|山口県|徳島県|香川県|愛媛県|高知県|福岡県|佐賀県|長崎県|熊本県|大分県|宮崎県|鹿児島県|沖縄県)/;
+  function msg(t, err) { var m = $("searchMsg"); m.textContent = t; m.classList.toggle("err", !!err); }
+  function search(q) {
+    q = String(q || "").trim();
+    if (!q) { msg("所在地を入力してください。", true); return; }
+    ST.q = q; save();
+    msg("国土地理院の住所検索で検索しています。");
+    (window.SURVEY_INDEX ? Promise.resolve() : script("../物件調査/data/tiles/index.js").catch(function () {})).then(function () { return fetch("https://msearch.gsi.go.jp/address-search/AddressSearch?q=" + encodeURIComponent(q))
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (list) {
+        var all = (list || []).filter(function (h) { return h && h.properties && PREF_RE.test(h.properties.title); });
+        if (!all.length) { msg("該当する所在地が見つかりません。都道府県・市区町村名から入力してください。", true); return; }
+        var hit = all[0], title = hit.properties.title;
+        if (!finerThanMuni(title)) { msg("地点を特定できませんでした（" + title + " まで）。町名・番地まで入力してください。", true); return; }
+        msg("検索結果：" + title + (all.length > 1 ? "（ほか候補 " + (all.length - 1) + " 件。異なる場合は町名まで詳しく入力してください）" : ""));
+        var c = hit.geometry.coordinates; setPoint(c[1], c[0], title, true);
+      })
+      .catch(function () { msg("住所検索に接続できませんでした。通信状況を確認するか、地図をクリックして地点を指定してください。", true); }); });
+  }
+  // 結果が市区町村までしか当たっていないとき（「横浜市戸塚区」だけ等）は地点を決めない（物件調査と同じ判定）
+  function finerThanMuni(title) {
+    var names = (window.SURVEY_INDEX && window.SURVEY_INDEX.names) || {}, best = "";
+    Object.keys(names).forEach(function (c) { var nm = names[c]; if (title.indexOf(nm) === 0 && nm.length > best.length) best = nm; });
+    if (!best) return /[区市町村].+/.test(title.replace(PREF_RE, ""));
+    return title.length > best.length;
+  }
+  $("searchForm").addEventListener("submit", function (e) { e.preventDefault(); search($("q").value); });
+
+  var seq = 0;
+  function setPoint(lat, lng, label, zoom) {
+    ST.pt = { lat: lat, lng: lng, label: label }; save();
+    drawPin();
+    if (zoom) fitRing(); else map.panTo([lat, lng]);
+    run();
+  }
+  async function run() {
+    var my = ++seq;
+    if (!ST.pt) return;
+    $("cityPlan").innerHTML = '<p class="muted">都市計画を取得しています…</p>';
+    $("souba").innerHTML = '<p class="muted">周辺相場を集計しています…</p>';
+    $("rentan").innerHTML = '<p class="muted">取得しています…</p>';
+    var sv = null;
+    try { sv = await survey(ST.pt.lat, ST.pt.lng); } catch (e) { sv = { fail: true }; }
+    if (my !== seq) return;
+    CUR.sv = sv;
+    renderCityPlan(sv);
+    soubaRun(my);
+    rentanRun(my, false);
+    $("toMap").href = "../相場マップ試作/web/index.html";
+  }
+  var CUR = { sv: null, souba: null };
+  function isChosei() { return !!(CUR.sv && CUR.sv.kuiki && CUR.sv.kuiki.code === 23); }
+
+  // ---------------------------------------------------------------- 01 都市計画（物件調査のデータ）
+  var SV_TILES = {};
+  async function survey(lat, lng) {
+    if (!window.SURVEY_INDEX) await script("../物件調査/data/tiles/index.js");
+    var S = window.SURVEY, IX = window.SURVEY_INDEX, key = S.tileKey(IX.meta.grid, lat, lng);
+    if (!SV_TILES[key]) {
+      if (!S.hasTile(IX, key)) return { inData: false };
+      if (!(window.SURVEY_TILES && window.SURVEY_TILES[key])) await script("../物件調査/data/tiles/" + key + ".js");
+      SV_TILES[key] = S.prepareTile(IX, key, window.SURVEY_TILES[key]);
+    }
+    return S.lookup(SV_TILES[key], lat, lng);
+  }
+  function stateTxt(st, yes) { return st === "yes" ? yes : st === "nodata" ? '<span style="color:var(--caution)">データなし（役所で確認）</span>' : st === "unknown" ? "不明（役所で確認）" : "指定なし"; }
+  function renderCityPlan(r) {
+    var h = '<p class="place">' + esc(ST.pt.label) + '</p><p class="sub">緯度 ' + ST.pt.lat.toFixed(6) + "　経度 " + ST.pt.lng.toFixed(6) + (r && r.muni && r.muni.name ? "　" + esc(r.muni.pref + r.muni.name) : "") + "</p>";
+    if (!r || r.fail) { $("cityPlan").innerHTML = h + '<p class="note alert">都市計画データを読み込めませんでした。物件調査で確認してください。</p>'; return; }
+    if (!r.inData || (!r.youto && !r.kuiki && !r.toshiKeikaku)) { $("cityPlan").innerHTML = h + '<p class="note caution">この地点の都市計画データがありません（都市計画区域外、またはデータ未整備）。市区町村で確認してください。</p>'; return; }
+    if (isChosei()) h += '<div class="chosei-flag"><b>市街化調整区域</b>です。原則として建築物の建築が制限されます（開発許可・建築許可が必要）。周辺相場は「通常」と「市街化調整区域」の2つを表示し、03で連たんの目安を確認できます。</div>';
+    var y = r.youto, rows = [];
+    rows.push(["区域区分", r.kuiki ? esc(r.kuiki.name) : r.toshiKeikaku ? "非線引き都市計画区域" : "—"]);
+    rows.push(["用途地域", y ? esc(y.name) + (r.youtoMixed ? '<span class="s">敷地が複数の用途地域にかかる可能性があります</span>' : "") : (isChosei() ? "指定なし（市街化調整区域）" : "指定なし")]);
+    if (y) {
+      rows.push(["建ぺい率", y.kenpei > 0 ? y.kenpei + "%" + (y.fill2019 ? '<span class="s">2019年度データで補完（古い可能性）</span>' : "") : "データなし"]);
+      rows.push(["容積率", y.youseki > 0 ? y.youseki + "%" + (y.tokurei ? "（特例容積率適用区域）" : "") : "データなし"]);
+      if (y.takasa > 0) rows.push(["絶対高さ", y.takasa + "m"]);
+      if (y.minArea > 0) rows.push(["敷地面積の最低限度", y.minArea + "㎡"]);
+      if (y.gaiheki > 0) rows.push(["外壁の後退距離", y.gaiheki + "m"]);
+    }
+    rows.push(["高度地区", r.koudo ? esc(r.koudo.name) + (r.koudo.max > 0 ? "（最高" + r.koudo.max + "m）" : "") : stateTxt(r.koudoState, "")]);
+    rows.push(["防火・準防火", stateTxt(r.bouka.state, esc(r.bouka.name))]);
+    rows.push(["地区計画", stateTxt(r.chikuState, r.chiku.map(function (c) { return esc(c.name); }).join("、"))]);
+    if (r.fuchi && r.fuchi.length) rows.push(["風致地区", r.fuchi.map(function (f) { return esc(f.name); }).join("、")]);
+    if (r.other && r.other.length) rows.push(["その他の地域地区", r.other.map(function (o) { return esc(o.kind + (o.name && o.name !== o.kind ? "（" + o.name + "）" : "")); }).join("、")]);
+    if (r.edgeM != null && r.edgeM < 15) rows.push(["注意", "用途地域の境界まで約" + Math.round(r.edgeM) + "m（敷地がまたがる場合は過半の地域の制限）"]);
+    h += '<div class="tablewrap"><table class="kv"><tbody>' + rows.map(function (x) { return "<tr><th>" + x[0] + "</th><td>" + x[1] + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    var m = r.muni || {};
+    h += '<p class="src-line">出典：' + (r.src === "T" ? "東京都都市整備局「都市計画決定情報GISデータ」" : "国土交通省「国土数値情報（都市計画決定情報）」2024年度版" + (m.name ? "（" + esc(m.name) + "の時点：" + esc(m.asOf || "記載なし") + "）" : "")) + (m.note ? "。注記：" + esc(m.note) : "") +
+      '　<a href="../物件調査/index.html?q=' + encodeURIComponent(ST.q || "") + '">物件調査で高さ制限・チェックリストを見る</a></p>';
+    $("cityPlan").innerHTML = h;
+  }
+
+  // ---------------------------------------------------------------- 02 周辺相場（相場マップのデータ）
+  var CITY = {}, PENDING = {}, CITY_INFO = null;
+  window.SOUBA = { add: function (o) { var c = C.decodeCity(o); CITY[c.code] = c; if (PENDING[c.code]) { PENDING[c.code].forEach(function (f) { f(c); }); delete PENDING[c.code]; } } };
+  window.SOUBA_LIQ = window.SOUBA_LIQ || { add: function () {} };
+  function loadCity(code) {
+    if (CITY[code]) return Promise.resolve(CITY[code]);
+    return new Promise(function (ok, ng) {
+      var first = !PENDING[code]; (PENDING[code] = PENDING[code] || []).push(ok);
+      if (first) script("../相場マップ試作/web/data/c_" + code + ".js").catch(function (e) { delete PENDING[code]; ng(e); });
+    });
+  }
+  async function soubaRun(my) {
+    try {
+      if (!window.SOUBA_INDEX) await script("../相場マップ試作/web/data/index.js");
+      var IX = window.SOUBA_INDEX;
+      if (!CITY_INFO) { CITY_INFO = []; IX.prefs.forEach(function (p) { p.cities.forEach(function (c) { CITY_INFO.push({ code: c[0], name: c[1], n: c[2], bbox: c[4] }); }); }); }
+      $("soubaPeriod").textContent = "対象期間 " + IX.from[0] + "年第" + IX.from[1] + "四半期〜" + IX.to[0] + "年第" + IX.to[1] + "四半期、データ作成 " + IX.built;
+      var lat = ST.pt.lat, lng = ST.pt.lng, km = +ST.km, dLat = km / 111, dLng = km / (111 * Math.cos(lat * Math.PI / 180));
+      var codes = CITY_INFO.filter(function (i) { return i.n > 0 && i.bbox && i.bbox[0] <= lng + dLng && i.bbox[2] >= lng - dLng && i.bbox[1] <= lat + dLat && i.bbox[3] >= lat - dLat; }).map(function (i) { return i.code; });
+      if (!codes.length) { $("souba").innerHTML = '<p class="note caution">この地点の周辺には取引データがありません。</p>'; return; }
+      var cities = await Promise.all(codes.map(loadCity));
+      if (my !== seq) return;
+      var res = SC.soubaAround(cities, [lat, lng], km, IX.from[0] + "-" + IX.to[0]);
+      res.years = (IX.to[0] - IX.from[0]) + (IX.to[1] / 4);
+      CUR.souba = res;
+      renderSouba(res, cities);
+    } catch (e) { $("souba").innerHTML = '<p class="note alert">周辺相場を読み込めませんでした（' + esc(e.message) + "）。</p>"; }
+  }
+  function cell(st, unit) {
+    if (!st || !st.nAll) return '<td class="muted">—</td><td class="muted nw">0件</td>';
+    var few = st.nAll < C.MIN_N;
+    return "<td><b>" + SC.fmtSouba(st.med, unit) + "</b>" + (st.q1 != null && st.nAll >= 4 ? '<span class="s">' + SC.fmtSouba(st.q1, unit) + "〜" + SC.fmtSouba(st.q3, unit) + "</span>" : "") + "</td><td class=\"nw\">" + st.nAll + "件" + (few ? '<span class="s">参考値</span>' : "") + "</td>";
+  }
+  function renderSouba(res, cities) {
+    var cho = isChosei(), here = res.here ? res.here.split("|")[1] : null, kmL = res.km < 1 ? res.km * 1000 + "m" : res.km + "km";
+    var h = '<p class="small" style="margin:0 0 6px">集計範囲：半径' + kmL + "（" + res.towns + "町" + (here ? "・査定地点の町：" + esc(here) : "") + "）。上段は中央値、下段は主な価格帯（中央50%）。</p>";
+    if (cho) h += '<p class="chosei-flag" style="margin-top:0">査定地点が市街化調整区域のため、<b>通常（市街化区域等）</b>と<b>市街化調整区域</b>の2つの相場を表示しています。</p>';
+    h += '<div class="tablewrap"><table class="souba"><thead>';
+    if (cho) h += '<tr><th rowspan="2">種類</th><th colspan="2" class="grp">通常（市街化区域等）</th><th colspan="2" class="grp cho">市街化調整区域</th></tr><tr><th>価格</th><th class="nw">件数</th><th class="cho">価格</th><th class="cho nw">件数</th></tr>';
+    else h += "<tr><th>種類</th><th>価格（調整区域を除く）</th><th>件数</th></tr>";
+    h += "</thead><tbody>";
+    SC.SOUBA_TYPES.forEach(function (T) {
+      var v = res.byType[T.type]; if (!v) return;
+      var unitTxt = T.unit === "total" ? "総額" : T.type === "中古マンション等" ? "専有面積の坪単価" : "土地の坪単価";
+      h += "<tr><td>" + esc(v.label) + '<span class="s">' + unitTxt + "</span></td>" + cell(v.normal, T.unit) + (cho ? cell(v.chosei, T.unit).replace(/<td(?: class="([^"]*)")?/g, function (m, c) { return '<td class="cho' + (c ? " " + c : "") + '"'; }) : "") + "</tr>";
+    });
+    h += "</tbody></table></div>";
+    if (!cho) {
+      var n = SC.SOUBA_TYPES.reduce(function (s, T) { return s + (res.byType[T.type] ? res.byType[T.type].chosei.nAll : 0); }, 0);
+      if (n) h += '<p class="muted small">範囲内の市街化調整区域の取引 ' + n + "件は、上の表から除いています（査定地点は市街化調整区域ではないため）。</p>";
+    } else {
+      var land = res.byType["宅地(土地)"];
+      if (land && land.normal.med && land.chosei.med) h += '<p class="small">土地の坪単価の比較：市街化調整区域は通常の約 <b>' + Math.round(land.chosei.med / land.normal.med * 100) + "%</b>（中央値どうし）。</p>";
+      if (land && land.chosei.nAll < C.MIN_N) h += '<p class="muted small">市街化調整区域の土地の取引が' + C.MIN_N + "件未満です。集計範囲を広げて確認してください。</p>";
+    }
+    $("souba").innerHTML = h;
+  }
+  $("kmSeg").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-km]"); if (!b) return;
+    ST.km = b.getAttribute("data-km"); save(); segOn(); drawPin(); fitRing();
+    if (ST.pt) { $("souba").innerHTML = '<p class="muted">周辺相場を集計しています…</p>'; soubaRun(seq); }
+  });
+  function segOn() { [].forEach.call($("kmSeg").querySelectorAll("button"), function (b) { b.classList.toggle("on", b.getAttribute("data-km") === String(ST.km)); }); }
+
+  // ---------------------------------------------------------------- 03 市街化調整区域・連たん
+  var FGD = {};
+  async function fgdTile(t) {
+    var k = t.z + "/" + t.x + "/" + t.y;
+    if (FGD[k] !== undefined) return FGD[k];
+    try { var r = await fetch("https://cyberjapandata.gsi.go.jp/xyz/experimental_fgd/" + k + ".geojson"); FGD[k] = r.ok ? await r.json() : null; }
+    catch (e) { FGD[k] = null; }
+    return FGD[k];
+  }
+  // 連たんの計測のための読み込みと計算の結果（地点ごと）
+  var RC = window.RentanCore, RX = { key: null, gj: null, blds: null, bars: null, S: null, M: null, R: null, rt: null, city: "" }, rmap = null, rLayer = null, ADDING = false;
+  function ptKey() { return ST.pt ? ST.pt.lat.toFixed(5) + "," + ST.pt.lng.toFixed(5) : ""; }
+  function rxState() {
+    var k = ptKey();
+    if (!ST.rx || ST.rx.key !== k) ST.rx = { key: k, ex: [], own: [], add: [], inp: {} };
+    return ST.rx;
+  }
+  async function rentanRun(my, force) {
+    var r = CUR.sv, box = $("rentan"), body = $("rentanBody");
+    body.hidden = true; $("rentanVerdict").innerHTML = "";
+    if (!r || r.fail) { box.innerHTML = '<p class="muted">都市計画を取得できなかったため表示できません。</p>'; return; }
+    if (!isChosei() && !force) {
+      box.innerHTML = '<p class="small">査定地点は市街化調整区域ではありません（区域区分：' + esc(r.kuiki ? r.kuiki.name : r.toshiKeikaku ? "非線引き都市計画区域" : "データなし") + '）。</p><p class="no-print"><button type="button" class="btn" id="rentanForce">それでも連たんを計測する</button></p>';
+      $("rentanForce").addEventListener("click", function () { rentanRun(seq, true); });
+      return;
+    }
+    var h = "";
+    // 市区町村の基準（接道の特例と同じデータ）
+    var city = r.muni && r.muni.name ? r.muni.pref + r.muni.name : ST.pt.label, rule = null;
+    try {
+      if (!window.SETSUDOU_DATA) await script("../接道/data/setsudou_data.js");
+      window.Setsudou.load(window.SETSUDOU_DATA);
+      rule = window.Setsudou.lookup(city);
+    } catch (e) { rule = null; }
+    if (my !== seq) return;
+    var R = RC.ruleFor(city) || (rule && rule.ok && rule.rentan ? RC.genericRule(rule.rentan) : null) || RC.genericRule({ count: "おおむね50以上", distance: "50m" });
+    RX.R = R; RX.rt = rule && rule.ok ? rule.rentan : null; RX.city = r.muni && r.muni.name ? r.muni.name : "この市区町村";
+    h += "<h3>" + esc(RX.city) + "の連たんの基準</h3>";
+    if (!R.generic) {
+      h += '<div class="tablewrap"><table class="kv"><tbody>' +
+        "<tr><th>要件（どちらか一方）</th><td>①" + esc(R.std1) + "<br>②" + esc(R.std2) + "</td></tr>" +
+        "<tr><th>数え方</th><td>" + esc(R.count) + "</td></tr>" +
+        "<tr><th>例外（分断）</th><td>" + esc(R.cut) + "（②の要件）</td></tr>" +
+        "<tr><th>使われる場面</th><td>" + esc(R.kijun) + "</td></tr>" +
+        "<tr><th>線引きの日</th><td>" + esc(R.senbikiTxt) + "（横浜市の最初の線引き。区域によって調整区域になった日が違うことがあるため、建築局都市計画課で確認）</td></tr>" +
+        "</tbody></table></div>";
+      h += '<p class="src-line">出典：' + R.src.map(function (x) { return '<a href="' + esc(x.u) + '" target="_blank" rel="noopener">' + esc(x.t) + "</a>"; }).join("／") + "（確認日 " + esc(R.checked) + "）</p>";
+    } else if (RX.rt) {
+      var rt = RX.rt;
+      h += '<p class="small">' + (rt.applies ? '<span class="flag">都市計画法34条11号の条例あり</span>' : '<span class="flag">34条11号の条例は確認できず</span>') + esc(rt.summary) + "</p>";
+      if (rt.src && rt.src.length) h += '<p class="src-line">出典：' + rt.src.map(function (x) { return '<a href="' + esc(x.u) + '" target="_blank" rel="noopener">' + esc(x.t) + "</a>"; }).join("／") + (rule.checked ? "（確認日 " + esc(rule.checked) + "）" : "") + "</p>";
+      h += '<p class="small">この市区町村は、条件ごとの細かい判定（線引き前の宅地・建替え）にまだ対応していません。連たんの数だけ計測します（基準：' + esc(R.std2) + "）。</p>";
+    } else h += '<p class="small">この市区町村の連たんの基準は調査データにありません（収録：東京都・神奈川県・埼玉県・千葉県・愛知県・大阪府・福岡県）。一般的な目安（50m以内で50以上）で計測します。開発許可の窓口で確認してください。</p>';
+    h += '<p class="small"><a href="../接道/index.html">接道の特例（43条2項・連たん）で詳しく見る</a></p>';
+    box.innerHTML = h + '<p class="muted">国土地理院の基盤地図情報（建築物・鉄道・河川）を読み込んでいます…</p>';
+    // 地図データ（約300m四方）
+    var key = ptKey();
+    if (RX.key !== key || !RX.gj) {
+      var tiles = SC.tilesAround(ST.pt.lat, ST.pt.lng, 300), gj = [];
+      for (var i = 0; i < tiles.length; i += 6) {
+        var part = await Promise.all(tiles.slice(i, i + 6).map(fgdTile)); gj = gj.concat(part.filter(Boolean));
+        if (my !== seq) return;
+      }
+      if (!gj.length) { box.innerHTML = h + '<p class="note caution">基盤地図情報を取得できませんでした。通信状況を確認してください。</p>'; return; }
+      RX.key = key; RX.gj = gj; RX.blds = SC.buildingsFrom(gj, ST.pt.lat, ST.pt.lng); RX.bars = RC.barriersFrom(gj, ST.pt.lat, ST.pt.lng);
+      var ds = RX.blds.map(function (b) { return b.date; }).filter(Boolean).sort(); RX.dateFrom = ds[0] || ""; RX.dateTo = ds[ds.length - 1] || "";
+    }
+    box.innerHTML = h;
+    body.hidden = false;
+    rentanCompute();
+    renderRentanInputs();
+    renderRentanChecks();
+    rentanMap();
+  }
+  function rentanCompute() {
+    var e = rxState();
+    var P = SC.projector(ST.pt.lat, ST.pt.lng), add = e.add.map(function (a) { var q = P(a[0], a[1]); return { x: q[0], y: q[1] }; });
+    RX.S = RC.sitesFrom(RX.blds, { ex: e.ex, own: e.own, add: add });
+    RX.M = RC.measure(RX.S, RX.bars, { radius: RX.R.radius || 100, gap: RX.R.gap || 50, loaded: 300 });
+  }
+  // 資料からわかること（地目・新築・面積・検査済証）
+  function rentanFacts() {
+    var ps = parcels(), lands = ps.filter(function (p) { return p.kind === "land" && p.role !== "私道"; }), bl = ps.filter(function (p) { return p.kind === "bldg" && p.newBuilt; });
+    var f = { chimoku: lands.length ? lands.map(function (p) { return p.chimoku; }).filter(Boolean).join("・") : "", newBuilt: bl.length ? bl[0].newBuilt : "" };
+    var hy = ST.docs.filter(function (d) { return d.type === "hyoka" && d.fields && d.fields.chimoku; })[0]; if (hy) f.kazeiChimoku = hy.fields.chimoku;
+    var shape = currentShape(), sum = T.summary(ps);
+    if (shape && shape.ok) { f.area = shape.area; f.areaSrc = "実測・" + shape.from; } else if (lands.length && sum.hon) { f.area = sum.hon; f.areaSrc = "登記"; }
+    f.kensa = ST.docs.some(function (d) { return d.type === "kakunin" && /検査済/.test(d.text || ""); });
+    return f;
+  }
+  var INPUTS = [
+    ["zenTakuchi", "ア 線引き前の日付で登記の地目が「宅地」", "閉鎖登記簿・旧土地台帳で確認"],
+    ["kazei", "イ 線引きの時から課税の地目がずっと「宅地」", "評価証明・課税明細・名寄帳で確認"],
+    ["zenBld", "ウ 線引き前から建物があった（敷地として使っていた）", "建物の閉鎖登記・航空写真で確認"],
+    ["kizon", "既存宅地の確認（旧法43条1項6号）を受けている", "宅地確認の通知書"],
+    ["legal", "いまの建物は適法に建てた（許可・検査済証あり）", "検査済証・29条/43条の許可書"]
+  ];
+  function renderRentanInputs() {
+    var box = $("rentanInputs");
+    if (RX.R.generic) { box.innerHTML = '<p class="small muted">この市区町村は、宅地性・建替えの判定に未対応のため入力はありません。</p>'; return; }
+    var e = rxState(), F = rentanFacts();
+    box.innerHTML = INPUTS.map(function (x) {
+      var v = e.inp[x[0]] || "", auto = x[0] === "legal" && F.kensa ? "検査済証の資料あり" : x[0] === "zenBld" && F.newBuilt && RC.isoOf(F.newBuilt) < RX.R.senbiki ? "建物の登記の新築が線引き前（" + F.newBuilt + "）" : "";
+      return '<label>' + esc(x[1]) + '<select data-k="' + x[0] + '"><option value=""' + (v ? "" : " selected") + ">未確認（" + esc(x[2]) + '）</option><option value="yes"' + (v === "yes" ? " selected" : "") + '>はい</option><option value="no"' + (v === "no" ? " selected" : "") + ">いいえ</option></select>" + (auto ? '<span class="auto">資料から：' + esc(auto) + "</span>" : "") + "</label>";
+    }).join("");
+  }
+  $("rentanInputs").addEventListener("change", function (ev) {
+    var k = ev.target.getAttribute("data-k"); if (!k) return;
+    var e = rxState(); if (ev.target.value) e.inp[k] = ev.target.value; else delete e.inp[k];
+    save(); renderRentanChecks();
+  });
+  var LV = { "高い": "hi", "中": "mid", "低い": "lo" };
+  function renderRentanChecks() {
+    if (!RX.M) return;
+    var e = rxState(), F = rentanFacts(), inp = Object.assign({}, e.inp);
+    if (!inp.legal && F.kensa) inp.legal = "yes";
+    F.inp = inp;
+    var C = RC.checklist(RX.R, RX.M, F), MK = RC.MARK;
+    $("rentanVerdict").innerHTML = '<div class="verdict ' + (LV[C.verdict.level] || "mid") + '"><div><div class="k">再建築の可能性（目安）</div><div class="lv">' + esc(C.verdict.level) + '</div></div><div class="small">' + esc(C.verdict.text) +
+      (RX.R.generic ? "" : '<br><span class="muted">連たん ' + MK[C.st.rentan] + "　宅地性 " + MK[C.st.takuchi] + "　敷地の広さ " + MK[C.st.area] + "　建替え " + MK[C.st.rebuild] + "</span>") + "</div></div>";
+    $("rentanChecks").innerHTML = '<div class="tablewrap"><table class="checks left"><thead><tr><th>区分</th><th>条件</th><th>基準</th><th>この物件</th><th>判定</th></tr></thead><tbody>' +
+      C.rows.map(function (x) { return '<tr><td class="grp">' + esc(x.grp) + "</td><td>" + esc(x.item) + '</td><td class="small">' + esc(x.std) + '</td><td class="small">' + esc(x.val || "—") + '</td><td class="mk ' + x.mark + '">' + MK[x.mark] + "</td></tr>"; }).join("") +
+      '</tbody></table></div><p class="small muted">○ 満たす　× 満たさない　△ 基準の境目（審査で判断）　？ 未確認（資料で確かめる）　－ 参考。判定は目安で、最後は開発許可の窓口（横浜市は建築局）で確認してください。</p>';
+    renderRentanFigures();
+  }
+  function renderRentanFigures() {
+    var M = RX.M, R = RX.R, n = M.n;
+    var lv = function (k) { return { ok: "基準を満たす", near: "40〜49（おおむね50の範囲）", ng: "基準に足りない" }[RC.level(k, R.need, R.min)]; };
+    $("rentanFigures").innerHTML = '<div class="figures">' +
+      (R.generic ? "" : '<div class="figure main"><div class="k">① 半径' + M.radius + 'mの円（地点が中心）</div><div class="v">' + M.center.n + '<small>敷地</small></div><div class="s">' + lv(M.center.n) + "（実線の円）</div></div>" +
+      '<div class="figure"><div class="k">① 地点を含む円（いちばん多い位置）</div><div class="v">' + M.best.n + '<small>敷地</small></div><div class="s">' + lv(M.best.n) + "（点線の円・中心を10mきざみで動かして計測）</div></div>") +
+      '<div class="figure"><div class="k">② ' + M.gap + 'm以内の連なり</div><div class="v">' + M.chain.n + "<small>" + (M.chain.capped ? "敷地以上" : "敷地") + '</small></div><div class="s">' + lv(M.chain.n) + "（青い線でつながる建物）</div></div></div>" +
+      '<p class="small">建物 ' + RX.blds.length + "棟 → 数える敷地 " + M.sitesN + "（同じ敷地の物置・車庫など " + n.acc + "棟をまとめ、離れた小さな建物 " + n.tiny + "棟は数えない" + (n.ex ? "・手で外した " + n.ex + "棟" : "") + (M.added ? "・足した " + M.added + "棟" : "") + "）。査定地点の敷地の建物は数に入れていません。" +
+      (M.cuts.length ? '<br><span class="flag red">分断</span>50m以内でも鉄道・河川・高速道路をまたぐつながり ' + M.cuts.length + "か所は数えていません（赤い点線）。" : "") +
+      (M.chain.mayExtend ? "<br>連なりは読み込んだ範囲（約300m）の外にも続いている可能性があります。" : "") + "</p>";
+    $("rentanNotes").innerHTML = '<h3>数え方の注意</h3><ul class="small">' +
+      "<li>建物は国土地理院の基盤地図情報（建築物の外周線）です。この周辺のデータの時点は " + esc(RX.dateFrom || "不明") + (RX.dateTo && RX.dateTo !== RX.dateFrom ? "〜" + esc(RX.dateTo) : "") + "。基準は申請時点で数えるため、その後に建った家は「建物を足す」で地図に足し、取りこわした建物はクリックで外してください。</li>" +
+      "<li>1敷地＝1にするため、主な建物（" + RC.ACC_MAX + "㎡以上）から" + RC.ACC_GAP + "m以内の小さな建物・カーポートは同じ敷地の付属建物としてまとめ、離れて単独でたつ" + RC.SMALL + "㎡未満の建物は数えていません。区画（地番の境）のデータは使っていないため、敷地のまとめ方は目安です。建物をクリックすると「数える・数えない」を切りかえられます。</li>" +
+      "<li>共同住宅は1棟＝1として数えます（地図の建物1つ＝1）。</li>" +
+      "<li>②のつながりは建物どうしの距離で見ています。基準は敷地どうしの距離なので、実際はこれより多くつながることがあります（少なめの目安）。</li>" +
+      "<li>分断は、鉄道（トンネルを除く）・河川の水涯線・高速道路（地図データで判別できたもの）で見ています。幅の広い道路や崖などは地図で確認してください。</li></ul>" +
+      (RX.R.generic ? "" : '<h3>線引き・既存宅地・建替えの関係（横浜市）</h3><div class="tablewrap"><table class="left"><thead><tr><th>時点</th><th>何が起きたか</th><th>査定での意味</th></tr></thead><tbody>' +
+      "<tr><td>昭和45年6月10日</td><td>横浜市の最初の線引き（市街化区域と市街化調整区域を分けた日）</td><td>これより前から宅地・建物があった土地は、提案基準26号（線引き前宅地）の対象。これより前に建てた建物は、6号（建替え）の対象</td></tr>" +
+      "<tr><td>平成12年7月1日</td><td>26号の敷地の広さの基準時</td><td>この日にあった敷地をそのまま使うときは、125㎡未満でもよい</td></tr>" +
+      "<tr><td>平成13年5月18日</td><td>改正都市計画法の施行。既存宅地の制度（旧法43条1項6号：線引き前からの宅地は許可なしで建てられた）が廃止</td><td>確認を受けた土地は26号の対象（1項2号）。廃止後5年間（平成18年5月17日まで）は、確認を受けた土地での自分の住宅などは許可なしで建てられた（経過措置）。いまは許可（26号など）が必要</td></tr>" +
+      "<tr><td>令和7年4月1日</td><td>いまの連たんの基準・提案基準の施行</td><td>連たんは①か②のどちらか。1敷地＝1・40が下限</td></tr>" +
+      "</tbody></table></div><p class=\"small\">「但書（ただしがき）」は建築基準法43条のただし書き（いまの43条2項2号）のことで、道路に2m接していない敷地に建てる許可の話です。調整区域の線引き・既存宅地とは別の制度です（<a href=\"../接道/index.html\">接道の特例</a>で見られます）。</p>");
+  }
+
+  // ---- 連たんの地図
+  function toLL(q) { var lat0 = ST.pt.lat, lng0 = ST.pt.lng; return [lat0 + q[1] / 111320, lng0 + q[0] / (111320 * Math.cos(lat0 * Math.PI / 180))]; }
+  function rentanMap() {
+    if (!rmap) {
+      rmap = L.map("rmap", { scrollWheelZoom: false, preferCanvas: true });
+      L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 18, attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>' }).addTo(rmap);
+      rmap.on("click", function (ev) {
+        if (!ADDING) return;
+        var e = rxState(); e.add.push([ev.latlng.lat, ev.latlng.lng]); save();
+        rentanCompute(); renderRentanChecks(); drawRentan();
+      });
+    }
+    rmap.setView([ST.pt.lat, ST.pt.lng], 17);
+    setTimeout(function () { rmap.invalidateSize(); }, 50);
+    drawRentan();
+  }
+  var COL = { center: "#d9822b", chain: "#3567a8", site: "#9aa3ad", acc: "#cfd4d9", tiny: "#ffffff", ex: "#ffffff", subject: "#b5452b" };
+  function drawRentan() {
+    if (!rmap || !RX.M) return;
+    if (rLayer) rmap.removeLayer(rLayer);
+    var M = RX.M, items = [], inC = {}, inCh = {}, e = rxState();
+    M.center.ids.forEach(function (id) { inC[id] = 1; }); M.chain.ids.forEach(function (id) { inCh[id] = 1; });
+    // 分断の線
+    RX.bars.forEach(function (b) { items.push(L.polyline([toLL(b.a), toLL(b.b)], { color: b.kind === "河川" ? "#4a90c2" : b.kind === "鉄道" ? "#333" : "#7a4b9a", weight: b.kind === "鉄道" ? 3 : 2, opacity: 0.8, dashArray: b.kind === "鉄道" ? "8 4" : null, interactive: false })); });
+    // 建物
+    var siteOf = {}; RX.S.sites.forEach(function (s) { s.blds.forEach(function (b) { siteOf[b.id] = s.id; }); });
+    RX.blds.forEach(function (b) {
+      if (!b.hull || b.hull.length < 3) return;
+      var sid = siteOf[b.id], fill, op = 0.75, line = "#555", dash = null;
+      if (b.role === "ex") { fill = COL.ex; line = "#c0392b"; dash = "3 3"; op = 0.2; }
+      else if (b.role === "tiny") { fill = COL.tiny; line = "#999"; dash = "2 3"; op = 0.4; }
+      else if (sid && sid === M.subject) fill = COL.subject;
+      else if (sid && inC[sid]) fill = COL.center;
+      else if (sid && inCh[sid]) fill = COL.chain;
+      else fill = COL.site;
+      if (b.role === "acc") { op = 0.35; dash = "2 2"; }
+      var pg = L.polygon(b.hull.map(toLL), { color: line, weight: 1, fillColor: fill, fillOpacity: op, dashArray: dash });
+      pg.bindTooltip(roleTxt(b, sid, inC, inCh) + "（" + Math.round(b.area) + "㎡・" + esc(b.type) + "）<br>クリックで切りかえ", { sticky: true });
+      pg.on("click", function (ev) { L.DomEvent.stop(ev); if (ADDING) return; toggleBld(b); });
+      items.push(pg);
+    });
+    // 足した建物
+    e.add.forEach(function (a, i) {
+      var id = "add" + i, mk = L.circleMarker(a, { radius: 7, color: "#2f6b3a", weight: 2, fillColor: inC[id] ? COL.center : inCh[id] ? COL.chain : "#8fc49a", fillOpacity: 0.9 });
+      mk.bindTooltip("足した建物（クリックで消す）"); mk.on("click", function (ev) { L.DomEvent.stop(ev); e.add.splice(i, 1); save(); rentanCompute(); renderRentanChecks(); drawRentan(); });
+      items.push(mk);
+    });
+    // ② 連なりの線と、分断で切れた線
+    M.chain.edges.forEach(function (x) { items.push(L.polyline([toLL(x.a), toLL(x.b)], { color: COL.chain, weight: 1.5, opacity: 0.9, interactive: false })); });
+    M.cuts.forEach(function (x) { items.push(L.polyline([toLL(x.a), toLL(x.b)], { color: "#c0392b", weight: 2, dashArray: "4 4", interactive: false })); });
+    var far = M.chain.edges.reduce(function (m, x) { return !m || x.d > m.d ? x : m; }, null);
+    if (far) items.push(L.marker(toLL([(far.a[0] + far.b[0]) / 2, (far.a[1] + far.b[1]) / 2]), { interactive: false, icon: L.divIcon({ className: "", iconSize: null, html: '<span class="rlabel" style="border-color:' + COL.chain + '">いちばん長い間 ' + far.d + "m</span>" }) }));
+    // ① 円
+    var ll = [ST.pt.lat, ST.pt.lng], rad = M.radius;
+    items.push(L.circle(ll, { radius: rad, color: "#1f3a5f", weight: 2.5, fill: false, interactive: false }));
+    items.push(L.marker(toLL([0, rad]), { interactive: false, icon: L.divIcon({ className: "", iconSize: null, html: '<span class="rlabel">半径' + rad + "m：" + M.center.n + "</span>" }) }));
+    if (M.best.x || M.best.y) {
+      var bc = toLL([M.best.x, M.best.y]);
+      items.push(L.circle(bc, { radius: rad, color: COL.center, weight: 2.5, dashArray: "6 6", fill: false, interactive: false }));
+      items.push(L.marker(toLL([M.best.x, M.best.y - rad]), { interactive: false, icon: L.divIcon({ className: "", iconSize: null, html: '<span class="rlabel" style="border-color:' + COL.center + '">地点を含む円：' + M.best.n + "</span>" }) }));
+    }
+    items.push(L.circleMarker(ll, { radius: 6, color: "#b5452b", weight: 3, fillColor: "#fff", fillOpacity: 1, interactive: false }));
+    rLayer = L.layerGroup(items).addTo(rmap);
+    $("rentanLegend").innerHTML = [["subject", "査定地点の敷地"], ["center", "①地点が中心の円の中"], ["chain", "②連なり（円の外）"], ["site", "数える敷地（①②の外）"], ["acc", "まとめた付属建物"], ["tiny", "数えない小さな建物"]].map(function (x) { return '<span><i style="background:' + COL[x[0]] + (x[0] === "acc" || x[0] === "tiny" ? ";border-style:dashed" : "") + '"></i>' + x[1] + "</span>"; }).join("") +
+      '<span><i style="background:none;border:0;border-top:2px solid #1f3a5f;height:0"></i>半径' + rad + 'mの円</span><span><i style="background:none;border:0;border-top:2px dashed ' + COL.center + ';height:0"></i>地点を含む円</span><span><i style="background:none;border:0;border-top:2px dashed #c0392b;height:0"></i>分断で数えないつながり</span><span><i style="background:none;border:0;border-top:3px dashed #333;height:0"></i>鉄道</span><span><i style="background:none;border:0;border-top:2px solid #4a90c2;height:0"></i>河川</span>';
+  }
+  function roleTxt(b, sid, inC, inCh) {
+    if (b.role === "ex") return "手で外した建物";
+    if (b.role === "tiny") return "数えない小さな建物";
+    if (b.role === "acc") return "付属建物（となりの建物と同じ敷地として1）";
+    if (sid === RX.M.subject) return "査定地点の敷地";
+    return inC[sid] ? "①の円の中の敷地" : inCh[sid] ? "②の連なりの敷地" : "数える敷地（範囲外）";
+  }
+  function toggleBld(b) {
+    var e = rxState(), rm = function (a, id) { var i = a.indexOf(id); if (i >= 0) a.splice(i, 1); return i >= 0; };
+    if (rm(e.ex, b.id)) {}                       // 外した → 自動に戻す
+    else if (rm(e.own, b.id)) {}                 // 手で数えた → 自動に戻す
+    else if (b.role === "site") e.ex.push(b.id); // 数えている → 外す
+    else e.own.push(b.id);                       // 付属・小さい → 1敷地として数える
+    save(); rentanCompute(); renderRentanChecks(); drawRentan();
+  }
+  $("rAdd").addEventListener("click", function () { ADDING = !ADDING; this.classList.toggle("on", ADDING); $("rEditMsg").textContent = ADDING ? "地図をクリックすると、その場所に建物（1敷地）を足します。終わったらもう一度押してください。" : ""; if (rmap) rmap.getContainer().style.cursor = ADDING ? "crosshair" : ""; });
+  $("rReset").addEventListener("click", function () { var e = rxState(); e.ex = []; e.own = []; e.add = []; save(); if (RX.M) { rentanCompute(); renderRentanChecks(); drawRentan(); } });
+
+  // ---------------------------------------------------------------- 04 物件資料
+  var TYPE_OPTS = X.TYPES.map(function (t) { return [t.id, t.name]; }).concat([["lease", "賃貸借契約書・借地契約書"], ["other", "その他の資料"]]);
+  function typeName(id) { var t = TYPE_OPTS.filter(function (x) { return x[0] === id; })[0]; return t ? t[1] : id; }
+  function analyzeDoc(d, forced) {
+    var text = d.text || "", type = forced || (SC.isLease(text, d.name) ? "lease" : null);
+    if (type === "lease") { d.type = "lease"; d.fields = SC.parseLease(text); return d; }
+    var r = X.extract(text, type, d.name);
+    if (d.again && d.again.length && r.fields.parcels) T.reread(r.fields.parcels, d.again.map(function (x) { return X.extract(x, r.type, d.name).fields.parcels; }));
+    if (d.red && r.fields.parcels) r.fields.parcels.forEach(function (x) { x.redacted = true; });
+    d.type = r.type; d.fields = r.fields;
+    if (r.type === "sokuryo") { d.fields.coords = SC.surveyRows(text); d.fields.surveyArea = SC.surveyArea(text); }
+    return d;
+  }
+  function addDoc(name, res, extra) {
+    var d = Object.assign({ id: newId(), name: name, text: res.text || "", again: res.again, red: res.red || 0, ocr: !!res.ocr, note: res.note || "" }, extra || {});
+    analyzeDoc(d); ST.docs.push(d);
+    if (res.preview) PREVIEW[d.id] = res.preview;
+    save(); renderDocs();
+  }
+  async function readFiles(files) {
+    var st = $("fileStatus"), done = 0, bad = [];
+    for (var i = 0; i < files.length; i++) {
+      try {
+        var res = await R.read(files[i], function (m) { st.textContent = "（" + (i + 1) + "／" + files.length + "）" + m; });
+        if (!res.preview && /^image\//.test(files[i].type)) res.preview = URL.createObjectURL(files[i]);   // 画像の資料（公図など）は、その場だけ画像を表示する
+        addDoc(files[i].name, res); done++;
+      } catch (e) { bad.push(files[i].name + "（" + (e && e.message || e) + "）"); }
+    }
+    st.textContent = done + "件を読み込みました。" + (bad.length ? "読み込めなかった資料：" + bad.join("、") : "読み取り結果は必ず原本と照合してください。");
+  }
+  $("file").addEventListener("change", function () { var f = Array.prototype.slice.call(this.files); this.value = ""; if (f.length) readFiles(f); });
+  var drop = $("drop");
+  ["dragenter", "dragover"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("on"); }); });
+  ["dragleave", "drop"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("on"); }); });
+  drop.addEventListener("drop", function (e) { var f = Array.prototype.slice.call(e.dataTransfer.files || []); if (f.length) readFiles(f); });
+
+  function docSummary(d) {
+    var f = d.fields || {}, bits = [];
+    if (d.type === "lease") {
+      if (f.kind) bits.push(f.kind); if (f.rent) bits.push((f.rentPer || "月額") + (f.isLand ? "地代 " : "賃料 ") + yenTxt(f.rent)); if (f.start || f.end) bits.push("期間 " + (f.start || "?") + "〜" + (f.end || "?"));
+    } else {
+      if (f.parcels && f.parcels.length) bits.push("筆・建物 " + f.parcels.length + "件");
+      if (f.coords && f.coords.length) bits.push("座標 " + f.coords.length + "点");
+      if (f.labels && f.labels.length && d.type === "kouzu") bits.push("地番候補 " + f.labels.length + "件");
+      // そのほかの項目（物件ノートの項目名で、最大5つ）
+      var shown = 0;
+      X.FIELDS.forEach(function (fd) { var v = f[fd[0]]; if (v == null || v === "" || typeof v === "object" || shown >= 5) return; bits.push(fd[1] + " " + v + (fd[2] || "")); shown++; });
+    }
+    return bits.join("／") || '<span class="muted">読み取れた項目がありません（画像が粗い・文字のない図面など）</span>';
+  }
+  function renderDocs() {
+    if (!ST.docs.length) { $("docs").innerHTML = '<div class="empty">まだ資料がありません。</div>'; renderAll(); return; }
+    var h = '<div class="tablewrap"><table class="doclist left"><thead><tr><th>資料</th><th>種類（変更可）</th><th>読み取った主な項目</th><th></th></tr></thead><tbody>';
+    ST.docs.forEach(function (d) {
+      h += "<tr><td>" + esc(d.name) + (d.ocr ? '<span class="s">画像から読み取り。数値は原本と照合してください</span>' : "") + (d.note && !d.ocr ? '<span class="s">' + esc(d.note) + "</span>" : "") + '</td><td><select data-type="' + d.id + '">' +
+        TYPE_OPTS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === d.type ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></td><td>" + docSummary(d) + '</td><td><button type="button" class="del" data-del="' + d.id + '">削除</button></td></tr>';
+    });
+    $("docs").innerHTML = h + "</tbody></table></div>";
+    renderAll();
+  }
+  $("docs").addEventListener("change", function (e) {
+    var id = e.target.getAttribute("data-type"); if (!id) return;
+    var d = ST.docs.filter(function (x) { return x.id === id; })[0]; if (!d) return;
+    d.forced = e.target.value; analyzeDoc(d, d.forced); save(); renderDocs();
+  });
+  $("docs").addEventListener("click", function (e) {
+    var id = e.target.getAttribute("data-del"); if (!id) return;
+    ST.docs = ST.docs.filter(function (x) { return x.id !== id; }); delete PREVIEW[id]; save(); renderDocs();
+  });
+
+  // ---------------------------------------------------------------- 05〜07 まとめ
+  function parcelDocs() { return ST.docs.filter(function (d) { return d.type !== "lease"; }); }
+  function parcels() { return T.judgeParcels(parcelDocs(), {}, []); }
+  function renderAll() { renderArea(); renderRights(); renderShape(); if (RX.M && !$("rentanBody").hidden) { renderRentanInputs(); renderRentanChecks(); } }
+
+  var CHECK_FIELDS = [["land", "土地面積", "㎡"], ["bldg", "建物面積", "㎡"], ["senyu", "専有面積", "㎡"], ["chimoku", "地目"], ["kenri", "土地の権利"], ["shido", "私道負担"], ["structure", "構造"], ["built", "建築年月"], ["price", "価格", "万円"]];
+  function renderArea() {
+    var ps = parcels(), docs = parcelDocs();
+    if (!docs.length) { $("area").innerHTML = '<div class="empty">資料を読み込むと表示します。</div>'; return; }
+    var sum = T.summary(ps), lands = ps.filter(function (p) { return p.kind === "land"; }), bldgs = ps.filter(function (p) { return p.kind === "bldg"; }), h = "";
+    var shape = currentShape(), surveyed = shape && shape.ok ? shape.area : null;
+    var stated = docs.map(function (d) { return d.fields && d.fields.surveyArea; }).filter(Boolean)[0] || null;
+    h += '<div class="figures">' +
+      '<div class="figure main"><div class="k">土地（登記・本地の合計）</div><div class="v">' + (lands.length ? n2(sum.hon) + "<small>㎡</small>" : "—") + '</div><div class="s">' + (lands.length ? n2(sum.hon / TSUBO) + "坪・" + lands.filter(function (p) { return p.role === "本地"; }).length + "筆" : "登記事項証明書（土地）が未読込") + "</div></div>" +
+      '<div class="figure"><div class="k">私道（登記）</div><div class="v">' + (sum.shi ? n2(sum.shi) + "<small>㎡</small>" : "—") + '</div><div class="s">' + (sum.shi ? "持分換算 " + n2(sum.shiShare) + "㎡" : "判定された私道なし") + "</div></div>" +
+      '<div class="figure"><div class="k">実測（地積測量図）</div><div class="v">' + (surveyed || stated ? n2(surveyed || stated) + "<small>㎡</small>" : "—") + '</div><div class="s">' + (surveyed ? "座標から計算" + (stated ? "（図面記載 " + n2(stated) + "㎡）" : "") : stated ? "図面の記載" : "地積測量図が未読込") + "</div></div>" +
+      '<div class="figure"><div class="k">建物（登記・床面積合計）</div><div class="v">' + (sum.floor ? n2(sum.floor) + "<small>㎡</small>" : "—") + '</div><div class="s">' + (bldgs.length ? bldgs.length + "棟" + (sum.floor ? "・" + n2(sum.floor / TSUBO) + "坪" : "・床面積を読み取れず") : "登記事項証明書（建物）が未読込") + "</div></div></div>";
+    var cmp = SC.areaCompare(sum.hon, surveyed || stated);
+    if (cmp) h += '<p class="small">登記と実測の差：' + (cmp.diff >= 0 ? "+" : "") + n2(cmp.diff) + "㎡（" + (cmp.pct >= 0 ? "+" : "") + cmp.pct + "%）" + (cmp.note ? '　<span class="flag">' + esc(cmp.note) + "</span>" : "") + "</p>";
+    if (lands.length) {
+      h += '<h3>土地（筆ごと）</h3><div class="tablewrap"><table class="left"><thead><tr><th>地番</th><th>地目</th><th>地積（登記）</th><th>判定</th><th>根拠</th></tr></thead><tbody>' +
+        lands.map(function (p) { return "<tr><td>" + esc(p.chiban || "—") + "</td><td>" + esc(p.chimoku || "—") + "</td><td>" + (p.area != null ? m2t(p.area) : '<span style="color:var(--alert)">読み取れず</span>') + (p.areaGuess ? '<span class="s">読み取りを補正（要照合）</span>' : "") + (p.areaOld != null ? '<span class="s">変更前 ' + n2(p.areaOld) + "㎡</span>" : "") + "</td><td>" + esc(p.role) + '<span class="s">確度 ' + esc(p.conf) + "</span></td><td class=\"small\">" + esc((p.reasons || []).join("／")) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    }
+    if (bldgs.length) {
+      h += '<h3>建物</h3><div class="tablewrap"><table class="left"><thead><tr><th>家屋番号</th><th>種類</th><th>構造</th><th>床面積</th><th>新築</th></tr></thead><tbody>' +
+        bldgs.map(function (p) { return "<tr><td>" + esc(p.kaoku || "—") + "</td><td>" + esc(p.shurui || "—") + "</td><td>" + esc(p.structure || "—") + "</td><td>" + (p.floorArea != null ? m2t(p.floorArea) : '<span style="color:var(--alert)">読み取れず</span>') + "</td><td>" + esc(p.newBuilt || "—") + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    }
+    // 資料ごとの記載の照合
+    var m = X.merge(docs), rows = [];
+    CHECK_FIELDS.forEach(function (f) {
+      var c = m[f[0]]; if (!c || !c.length) return;
+      rows.push("<tr><td>" + f[1] + "</td><td>" + c.map(function (x, i) { return (i ? '<span class="flag red">相違</span>' : "") + esc(x.value) + (f[2] && !isNaN(parseFloat(x.value)) ? esc(f[2]) : "") + '<span class="s">' + esc(typeName(x.type)) + "：" + esc(x.docName) + "</span>"; }).join("") + "</td></tr>");
+    });
+    if (rows.length) h += '<h3>資料ごとの記載の照合</h3><p class="small" style="margin:0 0 4px">同じ項目で資料の記載が異なる場合は「相違」と表示します（優先順：登記 → 測量図 → 契約書 → 重要事項説明書 → マイソク）。</p><div class="tablewrap"><table class="left"><tbody>' + rows.join("") + "</tbody></table></div>";
+    $("area").innerHTML = h;
+  }
+
+  function renderRights() {
+    var ps = parcels(), leases = ST.docs.filter(function (d) { return d.type === "lease"; });
+    var rr = SC.rightsRows(ps, leases.map(function (d) { return d.fields; }));
+    var m = X.merge(parcelDocs()), h = "";
+    if (!rr.length && !(m.kenri && m.kenri.length)) { $("rights").innerHTML = '<div class="empty">登記事項証明書・賃貸借契約書などを読み込むと表示します。</div>'; return; }
+    if (m.kenri && m.kenri.length) h += '<p class="small">資料記載の土地の権利：' + m.kenri.map(function (x) { return "<b>" + esc(x.value) + "</b>（" + esc(x.docName) + "）"; }).join("、") + "</p>";
+    var alert = [];
+    ps.forEach(function (p) {
+      if (p.owners && p.owners.length && Math.abs(T.shareSum(p.owners) - 1) > 1e-6) alert.push((p.kind === "bldg" ? "家屋番号 " + p.kaoku : "地番 " + p.chiban) + "：持分の合計が1になりません（読み取りの誤りか、持分の一部が別の名義）");
+      if (p.redacted) alert.push((p.chiban || p.kaoku || "") + "：黒塗りがあるため所有者・持分を読み取れない可能性があります");
+    });
+    if (rr.length) {
+      h += '<div class="tablewrap"><table class="left"><thead><tr><th>区分</th><th>対象</th><th>所有者・持分／当事者</th><th>所有権以外の権利・契約の種類</th><th>注意</th></tr></thead><tbody>' +
+        rr.map(function (x) { return "<tr><td>" + esc(x.kind) + "</td><td>" + esc(x.id || "—") + "</td><td>" + esc(x.owners) + (x.history ? '<span class="s">' + esc(x.history) + "</span>" : "") + "</td><td>" + esc(x.liens) + (x.cleared ? '<span class="s">抹消済み：' + esc(x.cleared) + "</span>" : "") + "</td><td>" + x.flags.map(function (f) { return '<span class="flag' + (/差押|仮登記/.test(f) ? " red" : "") + '">' + esc(f) + "</span>"; }).join("") + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    }
+    if (leases.length) {
+      var today = new Date().toISOString().slice(0, 10);
+      h += '<h3>賃貸借・借地の契約内容</h3><div class="tablewrap"><table class="left"><thead><tr><th>資料</th><th>種類</th><th>賃料・地代</th><th>敷金・保証金／礼金・権利金</th><th>期間</th><th>残存期間</th><th>更新料</th></tr></thead><tbody>' +
+        leases.map(function (d) { var f = d.fields || {}, left = SC.leaseLeft(f, today);
+          return "<tr><td>" + esc(d.name) + (f.room ? '<span class="s">' + esc(f.room) + "</span>" : "") + "</td><td>" + esc(f.kind || "—") + (f.purpose ? '<span class="s">目的：' + esc(f.purpose) + "</span>" : "") + "</td><td>" + (f.rent ? (f.rentPer || "月額") + " " + yenTxt(f.rent) : "—") + (f.kyoeki ? '<span class="s">共益費・管理費 ' + yenTxt(f.kyoeki) + "</span>" : "") + "</td><td>" + (f.deposit ? yenTxt(f.deposit) : "—") + " ／ " + (f.reikin ? yenTxt(f.reikin) : "—") + "</td><td>" + (f.start || f.end ? esc(f.start || "?") + "〜" + esc(f.end || "?") : "—") + (f.years ? '<span class="s">' + f.years + "年</span>" : "") + "</td><td>" + (left == null ? "—" : left < 0 ? '<span style="color:var(--caution)">期間満了（' + (-left) + "年経過）</span>" + '<span class="s">' + (f.isTeiki ? "定期のため更新なし（再契約の有無を確認）" : "法定更新・合意更新の状況を確認") + "</span>" : left + "年") + "</td><td>" + (f.renewFee ? yenTxt(f.renewFee) : "—") + "</td></tr>"; }).join("") + "</tbody></table></div>";
+      if (leases.some(function (d) { return d.fields && d.fields.isLand; })) h += '<p class="small"><span class="flag">借地</span>借地契約が含まれます。底地・借地権の評価では、借地権割合（路線価図）、地代、契約期間、更新料・承諾料の取り決め、旧法・新法の別を確認してください。</p>';
+    }
+    if (m.monthlyRent || m.annualRent) h += '<p class="small">レントロール：' + (m.monthlyRent ? "月額賃料合計 " + esc(m.monthlyRent[0].value) + "万円　" : "") + (m.annualRent ? "年間賃料 " + esc(m.annualRent[0].value) + "万円" : "") + "</p>";
+    if (alert.length) h += alert.map(function (a) { return '<p class="note caution">' + esc(a) + "</p>"; }).join("");
+    h += '<p class="muted small">所有者名などの個人情報は、この端末の画面にのみ表示しています。登記は下線（抹消事項）を除いて現在の内容を表示していますが、読み取りの誤りがあり得るため原本で確認してください。</p>';
+    $("rights").innerHTML = h;
+  }
+
+  function currentShape() {
+    var reg = T.summary(parcels()).hon || null;
+    if (ST.coords && ST.coords.trim()) { var rows = SC.surveyRows(ST.coords); if (rows.length < 3) rows = K.parseSurveyText(ST.coords); var s = SC.shapeFromRows(rows, reg); if (s) { s.from = "入力した座標"; return s; } }
+    var d = ST.docs.filter(function (x) { return x.type === "sokuryo" && x.fields && x.fields.coords && x.fields.coords.length >= 3; })[0];
+    if (!d) return null;
+    var sh = SC.shapeFromRows(d.fields.coords, reg); if (sh) sh.from = d.name;
+    return sh;
+  }
+  function shapeSvg(s) {
+    var pts = s.pts, xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
+    var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs), minY = Math.min.apply(null, ys), maxY = Math.max.apply(null, ys);
+    var W = 320, H = 320, pad = 34, sc = Math.min((W - pad * 2) / Math.max(maxX - minX, 1e-6), (H - pad * 2) / Math.max(maxY - minY, 1e-6));
+    var P = function (p) { return [pad + (p[0] - minX) * sc + ((W - pad * 2) - (maxX - minX) * sc) / 2, H - pad - (p[1] - minY) * sc - ((H - pad * 2) - (maxY - minY) * sc) / 2]; };
+    var q = pts.map(P), g = '<polygon points="' + q.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ") + '" fill="#fbf1ee" stroke="#b5452b" stroke-width="2"/>';
+    q.forEach(function (p, i) {
+      var r2 = q[(i + 1) % q.length], mx = (p[0] + r2[0]) / 2, my = (p[1] + r2[1]) / 2;
+      g += '<text x="' + mx.toFixed(1) + '" y="' + my.toFixed(1) + '" font-size="10.5" text-anchor="middle" fill="#2a4570" paint-order="stroke" stroke="#fff" stroke-width="3">' + s.edges[i].len.toFixed(2) + "</text>";
+      g += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2.5" fill="#b5452b"/><text x="' + (p[0] + 4).toFixed(1) + '" y="' + (p[1] - 4).toFixed(1) + '" font-size="9.5" fill="#4f4d48">' + esc(s.rows[i].name) + "</text>";
+    });
+    g += '<text x="' + (W - 12) + '" y="18" font-size="11" text-anchor="end" fill="#4f4d48">↑北</text>';
+    return '<svg class="shape-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="地積測量図の座標から描いた土地の形">' + g + "</svg>";
+  }
+  function renderShape() {
+    var s = currentShape(), kouzu = ST.docs.filter(function (d) { return d.type === "kouzu"; }), sok = ST.docs.filter(function (d) { return d.type === "sokuryo"; }), h = "";
+    if (!s && !kouzu.length && !sok.length) { $("shape").innerHTML = '<div class="empty">地積測量図・公図を読み込むか、下の欄に座標を入力すると表示します。</div>'; return; }
+    if (s && s.ok) {
+      h += '<div class="shape-wrap"><div>' + shapeSvg(s) + '<p class="muted small" style="margin:4px 0 0">座標の出典：' + esc(s.from) + "（辺の数字は辺長m）</p></div><div>" +
+        '<div class="figures"><div class="figure main"><div class="k">面積（座標計算）</div><div class="v">' + n2(s.area) + '<small>㎡</small></div><div class="s">' + n2(s.tsubo) + "坪" + (s.registered ? "・登記 " + n2(s.registered) + "㎡との差 " + (s.diff >= 0 ? "+" : "") + n2(s.diff) + "㎡" : "") + "</div></div>" +
+        '<div class="figure"><div class="k">形状</div><div class="v" style="font-size:18px">' + esc(s.shape) + '</div><div class="s">' + s.n + "角形・かげ地割合 " + s.kagePct + "%</div></div></div>" +
+        '<div class="tablewrap"><table class="left"><tbody>' +
+        "<tr><th>想定整形地</th><td>" + n2(s.soteiW) + "m × " + n2(s.soteiD) + "m<span class=\"s\">いちばん長い辺の向きの外接長方形（前面道路は未設定）</span></td></tr>" +
+        "<tr><th>内角</th><td>最小 " + s.minAngle + "°／最大 " + s.maxAngle + "°" + (s.minAngle < 60 ? '<span class="s">鋭角の部分があり、建物の配置に使いにくい箇所があります</span>' : "") + "</td></tr>" +
+        "<tr><th>辺長</th><td>" + s.edges.map(function (e) { return esc(e.from) + "–" + esc(e.to) + " " + e.len.toFixed(2) + "m"; }).join("、") + "</td></tr>" +
+        "</tbody></table></div>" + s.warnings.map(function (w) { return '<p class="note caution">' + esc(w) + "</p>"; }).join("") +
+        '<p class="small"><a href="../シミュレーター/kenchiku.html?' + K.toQuery({ pts: s.pts, roads: [] }) + '">建築・ボリュームで道路を設定して間口・奥行・建築可能な範囲を見る</a></p></div></div>';
+    } else if (s && !s.ok) h += '<p class="note caution">座標から形を作れませんでした：' + esc((s.errors || []).join("、")) + "</p>";
+    else if (sok.length) h += '<p class="note caution">地積測量図から座標求積表を読み取れませんでした。下の欄に座標を入力してください。</p>';
+    if (kouzu.length) {
+      var ps = parcels().filter(function (p) { return p.kind === "land"; });
+      h += "<h3>公図</h3>";
+      kouzu.forEach(function (d) {
+        var L = (d.fields && d.fields.labels) || [];
+        h += '<p class="small"><b>' + esc(d.name) + "</b>：読み取った地番の候補 " + (L.length ? esc(L.slice(0, 40).join("、")) + (L.length > 40 ? " ほか" : "") : "なし（図面の文字が少ないため）") + "</p>";
+        if (PREVIEW[d.id]) h += '<img src="' + PREVIEW[d.id] + '" alt="' + esc(d.name) + '" style="max-width:100%;max-height:420px;border:1px solid var(--rule)">';
+      });
+      if (ps.length) h += '<p class="small">登記の地番との照合：' + ps.map(function (p) { return esc(p.chiban || "?") + "（" + (p.onMap === true ? "公図にあり" : p.onMap === false ? "公図で読み取れず" : "—") + "）"; }).join("、") + "。隣接地・道路との位置関係は公図の画像で確認してください。</p>";
+    }
+    $("shape").innerHTML = h;
+  }
+  $("coordsIn").value = ST.coords || "";
+  $("coordsBtn").addEventListener("click", function () { ST.coords = $("coordsIn").value; save(); renderAll(); $("s7").scrollIntoView({ block: "start" }); });
+  $("coordsClear").addEventListener("click", function () { $("coordsIn").value = ""; ST.coords = ""; save(); renderAll(); });
+
+  // ---------------------------------------------------------------- Googleドライブ（物件ノートと同じ部品・同じキー）
+  var D = window.BukkenDrive, DRIVE_KEY = "fudosanDriveKey", driveStop = false;
+  function savedKey() { try { return localStorage.getItem(DRIVE_KEY) || ""; } catch (e) { return ""; } }
+  function showKey() { var has = !!savedKey(); $("driveKeyInput").hidden = has; $("driveKeySaved").hidden = !has; }
+  function driveNote(t) { var li = document.createElement("li"); li.textContent = t; $("driveResult").appendChild(li); }
+  $("driveSite").textContent = location.host + "/*";
+  showKey();
+  $("driveKeyDel").addEventListener("click", function () { try { localStorage.removeItem(DRIVE_KEY); } catch (e) {} showKey(); $("driveStatus").textContent = "APIキーを削除しました。"; });
+  $("driveStop").addEventListener("click", function () { driveStop = true; this.disabled = true; $("driveStatus").textContent = "読み込み中の資料が終わったら中止します。"; });
+  $("driveBtn").addEventListener("click", async function () {
+    var btn = this, st = $("driveStatus"), typed = $("driveKey").value.trim(), key = typed || savedKey();
+    $("driveResult").textContent = "";
+    var parsed = D.parseLinks($("driveLinks").value);
+    if (!parsed.links.length) { st.textContent = "Googleドライブのリンクが見つかりません。"; return; }
+    if (!key) { st.textContent = "Google APIキーを入力してください。"; return; }
+    btn.disabled = true; driveStop = false; $("driveStop").hidden = false; $("driveStop").disabled = false;
+    try {
+      st.textContent = "リンクの中身を確認しています…";
+      var got = await D.collect(parsed.links, key), have = {}, added = 0, bad = [];
+      got.errors.forEach(function (e) { driveNote("開けなかったリンク：" + e.message); });
+      if (typed && (got.errors.length < parsed.links.length || got.errors.some(function (e) { return e.status === 404; }))) { try { localStorage.setItem(DRIVE_KEY, typed); } catch (e) {} $("driveKey").value = ""; showKey(); }
+      ST.docs.forEach(function (d) { if (d.driveId) have[d.driveId] = 1; });
+      for (var i = 0; i < got.files.length && !driveStop; i++) {
+        var f = got.files[i]; if (have[f.id]) continue;
+        var head = "（" + (i + 1) + "／" + got.files.length + "）";
+        try {
+          st.textContent = head + f.name + "：取得しています";
+          var file = await D.download(f, key), res = await R.read(file, function (m) { st.textContent = head + m; });
+          addDoc(f.name, res, { driveId: f.id }); have[f.id] = 1; added++;
+        } catch (e) { bad.push(f.path + "（" + (e && e.message || e) + "）"); }
+      }
+      got.skipped.forEach(function (x) { driveNote("読み込まなかった資料：" + x.name + "（" + x.why + "）"); });
+      bad.forEach(function (x) { driveNote("読み込めなかった資料：" + x); });
+      if (got.cut) driveNote("件数が多いため、最初の" + D.MAX_FILES + "件のみ読み込みました（残り" + got.cut + "件）");
+      st.textContent = added ? added + "件を読み込みました。" : "新しく読み込んだ資料はありません。";
+    } catch (e) { st.textContent = "読み込めませんでした：" + (e && e.message || e); }
+    finally { btn.disabled = false; $("driveStop").hidden = true; }
+  });
+
+  // ---------------------------------------------------------------- 消去・はじめ
+  $("resetAll").addEventListener("click", function () {
+    if (!confirm("所在地と読み込んだ資料の読み取り結果をすべて消去します。よろしいですか？")) return;
+    ST = { q: "", pt: null, km: "1", docs: [], coords: "" }; PREVIEW = {}; save(); location.reload();
+  });
+  // 保存してあった資料は、読み取りの規則を直したときに新しい規則で読み直す（文は保存してある）
+  ST.docs.forEach(function (d) { try { analyzeDoc(d, d.forced || null); } catch (e) {} });
+  segOn();
+  msg("所在地を入力してください。");
+  var qp = new URLSearchParams(location.search).get("q");
+  if (qp) { $("q").value = qp; search(qp); }
+  else if (ST.pt) { $("q").value = ST.q || ""; msg("前回の査定地点を表示しています：" + ST.pt.label); drawPin(); fitRing(); run(); }
+  renderDocs();
+})();

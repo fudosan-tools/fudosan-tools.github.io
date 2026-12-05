@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=2">
+<link rel="icon" type="image/png" href="../icon-192.png?v=2">
+<meta name="apple-mobile-web-app-title" content="不動産ツール">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>査定β版</title>
+<link rel="stylesheet" href="../共通/common.css?v=031a77d8">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  /* 査定β版だけで使う部品 */
+  .beta { display: inline-block; font-size: 11px; letter-spacing: .08em; color: #fff; background: var(--satei, #b5452b); padding: 1px 7px; border-radius: 2px; margin-left: 6px; vertical-align: 2px; }
+  :root { --satei: #b5452b; }
+  .jump { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 4px; }
+  .jump a { font-size: 12.5px; padding: 4px 10px; border: 1px solid var(--rule-strong); background: #fff; color: var(--ink); text-decoration: none; border-radius: 2px; }
+  .jump a:hover { border-color: var(--satei); color: var(--satei); }
+  .search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+  .search .field { margin: 0; }
+  .search .btn { height: 40px; }
+  .msg { font-size: 13px; color: var(--ink-2); margin: 8px 0 0; min-height: 1.6em; }
+  .msg.err { color: var(--alert); }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 16px; }
+  @media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } }
+  #map { height: 420px; border: 1px solid var(--rule-strong); background: var(--sheet); }
+  @media (max-width: 640px) { #map { height: 320px; } }
+  .leaflet-container { font-family: var(--font); }
+  .kv th { width: 9.5em; text-align: left; font-size: 13px; color: var(--ink-2); font-weight: 400; background: none; vertical-align: top; }
+  .kv td { text-align: left; }
+  .kv td .s, td .s { display: block; font-size: 12px; color: var(--muted); }
+  .place { font-family: var(--font-head); font-size: 20px; margin: 0 0 2px; line-height: 1.4; }
+  .sub { font-size: 12.5px; color: var(--muted); margin: 0 0 10px; }
+  #rmap { height: 520px; border: 1px solid var(--rule-strong); background: var(--sheet); margin-top: 6px; }
+  @media (max-width: 640px) { #rmap { height: 380px; } }
+  .verdict { border: 2px solid var(--rule-strong); padding: 12px 16px; margin: 8px 0 4px; display: flex; gap: 16px; align-items: center; }
+  .verdict .lv { font-size: 26px; font-weight: 700; white-space: nowrap; }
+  .verdict.hi { border-color: #2f6b3a; } .verdict.hi .lv { color: #2f6b3a; }
+  .verdict.mid { border-color: var(--caution); } .verdict.mid .lv { color: var(--caution); }
+  .verdict.lo { border-color: var(--alert); } .verdict.lo .lv { color: var(--alert); }
+  .verdict .k { font-size: 12px; color: var(--muted, #666); }
+  table.checks td.mk { text-align: center; font-size: 18px; font-weight: 700; white-space: nowrap; }
+  table.checks td.mk.ok { color: #2f6b3a; } table.checks td.mk.ng { color: var(--alert); } table.checks td.mk.near { color: var(--caution); } table.checks td.mk.unk { color: #8a6d1d; } table.checks td.mk.info { color: #999; }
+  table.checks td.grp { white-space: nowrap; font-size: 12.5px; }
+  table.checks th:last-child, table.checks td:nth-child(2) { white-space: nowrap; }
+  .rinputs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px 16px; }
+  .rinputs label { display: flex; flex-direction: column; font-size: 13px; gap: 3px; }
+  .rinputs select { font: inherit; padding: 4px; }
+  .rinputs .auto { font-size: 11.5px; color: #2f6b3a; }
+  .rtools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+  .rtools .btn.on { background: var(--satei); color: #fff; border-color: var(--satei); }
+  .rlegend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin: 6px 0; }
+  .rlegend i { display: inline-block; width: 14px; height: 10px; margin-right: 4px; vertical-align: -1px; border: 1px solid rgba(0,0,0,.3); }
+  .rlabel { background: rgba(255,255,255,.92); border: 1px solid #555; padding: 1px 5px; font-size: 12px; white-space: nowrap; font-weight: 600; }
+  .chosei-flag { border-left: 4px solid var(--satei); background: #fbf1ee; padding: 10px 14px; margin: 10px 0; font-size: 14px; }
+  table.souba th, table.souba td { text-align: right; }
+  table.souba th:first-child, table.souba td:first-child { text-align: left; }
+  table.souba td .s { text-align: right; }
+  table.souba td:first-child .s { text-align: left; }
+  table.souba .grp { text-align: center; border-bottom: 1px solid var(--rule-strong); }
+  table.souba .cho { background: #fbf1ee; }
+  .tablewrap { overflow-x: auto; }
+  table.souba .nw, table.souba td b { white-space: nowrap; }
+  @media (max-width: 520px) { table.souba { font-size: 13px; } table.souba th, table.souba td { padding-left: 4px; padding-right: 4px; } table.souba td .s { font-size: 11px; } }
+  .left td, .left th { text-align: left; }
+  .empty { color: var(--muted); font-size: 14px; padding: 18px 0; border-top: 1px solid var(--rule); }
+  .drop { border: 2px dashed var(--rule-strong); padding: 18px; text-align: center; background: #fff; margin: 8px 0; }
+  .drop.on { border-color: var(--satei); background: #fbf1ee; }
+  .doclist td select { font: inherit; font-size: 13px; }
+  .doclist td .del { font: inherit; font-size: 12px; background: none; border: 1px solid var(--rule); color: var(--muted); cursor: pointer; padding: 1px 8px; }
+  .drive label { display: block; font-size: 13px; color: var(--ink-2); margin: 10px 0 4px; }
+  .drive textarea, .drive input[type="password"] { width: 100%; font: inherit; font-size: 15px; min-width: 0; box-sizing: border-box; }
+  .drive textarea { min-height: 64px; }
+  .drive ol { margin: 6px 0; padding-left: 1.5em; font-size: 12.5px; color: var(--ink-2); }
+  .drive .result { margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; }
+  .drive [hidden] { display: none; }
+  textarea.coords { width: 100%; min-height: 110px; font: 13px/1.5 ui-monospace, Menlo, monospace; box-sizing: border-box; }
+  .shape-wrap { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 20px; align-items: start; }
+  @media (max-width: 760px) { .shape-wrap { grid-template-columns: minmax(0, 1fr); } }
+  .shape-svg { width: 100%; height: auto; border: 1px solid var(--rule); background: #fff; }
+  .flag { display: inline-block; font-size: 11.5px; border: 1px solid var(--caution); color: var(--caution); padding: 0 5px; margin: 1px 4px 1px 0; border-radius: 2px; }
+  .flag.red { border-color: var(--alert); color: var(--alert); }
+  .status { font-size: 13px; color: var(--ink-2); min-height: 1.5em; }
+  .src-line { font-size: 12px; color: var(--muted); margin: 6px 0 10px; line-height: 1.7; }
+  .notes li { margin: 4px 0; font-size: 13px; }
+  @media print { #map, #rmap { height: 280px; } .jump, .drop, .drive, .no-print { display: none !important; } }
+</style>
+</head>
+<body>
+<nav class="toolnav" data-current="satei"></nav>
+<main class="page">
+  <header class="page-head">
+    <div class="eyebrow">査定シート<span class="beta">β版</span></div>
+    <h1>査定β版</h1>
+    <p class="lead">所在地を入力すると、都市計画（区域区分・用途地域・建ぺい率・容積率等）、周辺の取引相場、市街化調整区域の場合は連たんの目安を一覧で表示します。登記事項証明書・賃貸借契約書・公図・地積測量図などの物件資料（PDF・画像・Googleドライブ）を読み込むと、面積・権利関係・土地形状を整理します。</p>
+    <nav class="jump no-print" aria-label="項目">
+      <a href="#s1">所在地・都市計画</a><a href="#s2">周辺相場</a><a href="#s3">調整区域・連たん</a><a href="#s4">物件資料</a><a href="#s5">面積</a><a href="#s6">権利関係</a><a href="#s7">土地形状</a><a href="#s8">算出方法と注記</a>
+    </nav>
+  </header>
+
+  <!-- 01 所在地・都市計画 -->
+  <h2 id="s1"><span class="no">01</span>所在地・都市計画</h2>
+  <section class="panel no-print" aria-label="所在地で検索">
+    <form class="search" id="searchForm">
+      <div class="field">
+        <label class="lab" for="q">所在地（住居表示）</label>
+        <input type="search" id="q" placeholder="例：神奈川県横浜市戸塚区小雀町2215-3" autocomplete="street-address">
+      </div>
+      <button type="submit" class="btn primary">検索</button>
+    </form>
+    <p class="msg" id="searchMsg">データを読み込んでいます。</p>
+    <p class="muted small" style="margin:0">地番ではなく住居表示（郵便の届く住所）で入力してください。都道府県名から入力すると確実です。地図のクリックでも地点を指定できます。</p>
+  </section>
+  <div class="two">
+    <div><div id="map" role="application" aria-label="地図。クリックした地点を査定します"></div>
+      <p class="muted small" style="margin:6px 0 0">赤丸：査定地点／実線の円：相場の集計範囲（町の代表点で判定）／点線の円：半径100m（連たんの目安）</p></div>
+    <div id="cityPlan"><div class="empty">所在地を入力するか、地図をクリックしてください。</div></div>
+  </div>
+
+  <!-- 02 周辺相場 -->
+  <h2 id="s2"><span class="no">02</span>周辺相場</h2>
+  <div class="row no-print" style="gap:10px;align-items:center;margin:0 0 8px">
+    <span class="small">集計範囲</span>
+    <div class="seg" id="kmSeg"><button type="button" data-km="0.5">500m</button><button type="button" data-km="1" class="on">1km</button><button type="button" data-km="2">2km</button><button type="button" data-km="3">3km</button></div>
+    <a class="btn link" id="toMap" href="../相場マップ試作/web/index.html">相場マップで詳しく見る</a>
+  </div>
+  <div id="souba"><div class="empty">所在地を指定すると表示します。</div></div>
+
+  <!-- 03 調整区域・連たん -->
+  <h2 id="s3"><span class="no">03</span>市街化調整区域・連たん</h2>
+  <div id="rentanVerdict"></div>
+  <div id="rentan"><div class="empty">所在地を指定すると表示します。</div></div>
+  <div id="rentanBody" hidden>
+    <h3>条件と判定</h3>
+    <div id="rentanChecks"></div>
+    <h3>資料で分からないことの入力</h3>
+    <p class="small" style="margin:0 0 6px">登記・評価証明・検査済証を読み込むと自動で反映します。資料が手元にない項目は、確認できた内容を選んでください（この端末に保存）。</p>
+    <div id="rentanInputs" class="rinputs no-print"></div>
+    <h3>連たんの計測（地図）</h3>
+    <div id="rentanFigures"></div>
+    <div class="rtools no-print">
+      <button type="button" class="btn" id="rAdd">建物を足す（地図をクリック）</button>
+      <button type="button" class="btn" id="rReset">手直しを元に戻す</button>
+      <span class="small" id="rEditMsg"></span>
+    </div>
+    <div id="rmap" role="application" aria-label="連たんの計測の地図。建物をクリックすると数える・数えないを切りかえます"></div>
+    <div id="rentanLegend" class="rlegend"></div>
+    <div id="rentanNotes"></div>
+  </div>
+
+  <!-- 04 物件資料 -->
+  <h2 id="s4"><span class="no">04</span>物件資料の読み込み</h2>
+  <p class="small">登記事項証明書（謄本）・固定資産評価証明・売買契約書・重要事項説明書・賃貸借契約書・借地契約書・公図・地積測量図・マイソクを読み込めます。資料はこの端末の中だけで読み取り、外部には送信しません。</p>
+  <div class="drop no-print" id="drop">
+    <p style="margin:0 0 8px">ここにPDF・画像をドラッグするか、ファイルを選択してください（複数可）</p>
+    <label class="btn primary filebtn">ファイルを選択<input type="file" id="file" accept="application/pdf,image/*,.txt" multiple></label>
+    <p class="status" id="fileStatus" aria-live="polite"></p>
+  </div>
+  <section class="drive no-print" id="driveBox">
+    <h3>Googleドライブのリンクから読み込む</h3>
+    <label for="driveLinks">公開リンク（フォルダ・ファイルのどちらでも可。複数可）</label>
+    <textarea id="driveLinks" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://drive.google.com/drive/folders/..."></textarea>
+    <div id="driveKeyInput">
+      <label for="driveKey">Google APIキー（物件ノートと共通。この端末にのみ保存）</label>
+      <input type="password" id="driveKey" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <ol>
+        <li><a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noopener">Google Drive API</a> を有効化します。</li>
+        <li>「認証情報」から APIキーを作成し、アプリケーションの制限を「ウェブサイト」にして <code id="driveSite"></code> を追加します。</li>
+      </ol>
+    </div>
+    <p class="small" id="driveKeySaved" hidden>APIキー：この端末に保存済み <button type="button" class="btn" id="driveKeyDel">キーを削除</button></p>
+    <p style="margin:8px 0 0;display:flex;gap:8px"><button type="button" class="btn primary" id="driveBtn">リンクから読み込む</button><button type="button" class="btn" id="driveStop" hidden>中止</button></p>
+    <p class="status" id="driveStatus" aria-live="polite"></p>
+    <ul class="result" id="driveResult"></ul>
+  </section>
+  <div id="docs"><div class="empty">まだ資料がありません。</div></div>
+
+  <!-- 05 面積 -->
+  <h2 id="s5"><span class="no">05</span>面積</h2>
+  <div id="area"><div class="empty">資料を読み込むと表示します。</div></div>
+
+  <!-- 06 権利関係 -->
+  <h2 id="s6"><span class="no">06</span>権利関係</h2>
+  <div id="rights"><div class="empty">登記事項証明書・賃貸借契約書などを読み込むと表示します。</div></div>
+
+  <!-- 07 土地形状 -->
+  <h2 id="s7"><span class="no">07</span>土地形状</h2>
+  <div id="shape"><div class="empty">地積測量図・公図を読み込むと表示します。</div></div>
+  <section class="panel no-print" style="margin-top:12px">
+    <h3>座標求積表の入力（読み取れない場合）</h3>
+    <p class="small" style="margin:0 0 6px">地積測量図の座標求積表を「点名　X　Y」の形で1行ずつ貼り付けてください（X＝北方向・Y＝東方向、単位m）。</p>
+    <textarea class="coords" id="coordsIn" placeholder="K1  -12345.678  34567.890&#10;K2  -12350.123  34580.456&#10;K3  ..."></textarea>
+    <p style="margin:6px 0 0"><button type="button" class="btn" id="coordsBtn">この座標で土地形状を表示</button> <button type="button" class="btn link" id="coordsClear">入力を消去</button></p>
+  </section>
+
+  <!-- 08 算出方法と注記 -->
+  <h2 id="s8"><span class="no">08</span>算出方法と注記</h2>
+  <ul class="notes">
+    <li><b>本シートは査定の補助資料（β版）です。</b>表示内容は公開データと資料の自動読み取りに基づく目安で、正確性を保証しません。都市計画・建築の可否は市区町村の窓口、権利関係は登記事項証明書の原本、面積・境界は測量図と現地で必ず確認してください。</li>
+    <li>都市計画：物件調査と同じデータ（東京都都市整備局「都市計画決定情報GISデータ」、国土交通省「国土数値情報（都市計画決定情報）」2024年度版等、CC BY 4.0）を加工して表示しています。時点は市区町村ごとに異なります。</li>
+    <li>周辺相場：国土交通省「不動産情報ライブラリ」の不動産取引価格情報・成約価格情報（相場マップと同じデータ。<span id="soubaPeriod"></span>）を加工して作成。取引データは町単位のため、町の代表点が集計範囲の円内にある町と、査定地点を含む町の取引を集計しています。土地・中古マンションは坪単価（土地は土地面積、マンションは専有面積あたり）、戸建・収益等は総額の中央値で、外れ値（四分位範囲の1.5倍、5〜9件は3倍を超える取引）を除外しています。5件未満は参考値です。市街化調整区域の取引は、取引データの「都市計画」欄が「市街化調整区域」のものです。</li>
+    <li>連たん：国土地理院「基盤地図情報（基本項目）」の建築物の外周線（地理院タイル experimental_fgd・ズーム18）から建築物を数えた目安です。基盤地図情報の整備時点（多くは数年前）以降の新築・解体は反映されません。開発審査会等の基準は「敷地」単位（共同住宅は1棟＝1等）で数えるため、付属建物・物置等を含む本集計とは一致しません。「建物間50m以内の連なり」は建物の外周どうしの距離で判定しており、敷地間の距離で判定する基準より少なめに出ます。判断は必ず市区町村の開発許可の窓口で確認してください。</li>
+    <li>連たん・43条2項の市区町村ごとの基準：接道の特例と同じ調査データ（東京都・神奈川県・埼玉県・千葉県・愛知県・大阪府・福岡県）。その他の地域は未収録です。</li>
+    <li>資料の読み取り：PDFの文字情報、または画像の文字認識（Tesseract.js）で読み取り、決まった記載（「地積」「持分」「賃料」等）を探して項目に整理します。AIや外部サービスは使用していません。登記の下線（抹消事項）は可能な範囲で判定しますが、読み誤りがあり得ます。数値は必ず原本と照合してください。</li>
+    <li>土地形状：地積測量図の座標から面積・辺長・内角・想定整形地（国税庁の考え方に準じた、いちばん長い辺の向きの外接長方形）・かげ地割合を計算しています（共通/katachi.js）。前面道路は資料から判定していないため、間口・奥行は表示していません。</li>
+    <li>読み込んだ資料の読み取り結果と所在地は、この端末のブラウザ内（localStorage）に保存されます。資料のファイルそのものは保存しません。</li>
+  </ul>
+  <p style="margin:16px 0"><button type="button" class="btn no-print" onclick="window.print()">査定シートを印刷する</button> <button type="button" class="btn link no-print" id="resetAll">入力と資料をすべて消去</button></p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="../共通/tools.js?v=031a77d8"></script>
+<script src="../共通/common.js?v=031a77d8"></script>
+<script src="../共通/hosei_data.js"></script>
+<script src="../相場マップ試作/web/souba_calc.js"></script>
+<script src="../共通/katachi.js"></script>
+<script src="../マイソク/parse.js"></script>
+<script src="../物件ノート/touki.js"></script>
+<script src="../物件ノート/extract.js"></script>
+<script src="../物件ノート/drive.js"></script>
+<script src="../物件調査/survey_core.js"></script>
+<script src="../接道/setsudou.js"></script>
+<script src="satei_core.js"></script>
+<script src="rentan_core.js"></script>
+<script src="reader.js"></script>
+<script src="satei.js"></script>
+</body>
+</html>

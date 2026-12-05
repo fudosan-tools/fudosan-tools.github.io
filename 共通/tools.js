@@ -1,9 +1,13 @@
 /* 不動産ツールの一覧。ホーム画面と、各ページの上の段がこれを読む。
    plan：free＝はじめから入っている／buy＝買い切り／monthly＝月額。無料と有料を変えるときはここだけ直す。
    値段はまだ決めていない（販売計画/企画_不動産Wiki.md）。
+   accent：ほかと違う色のタイルで目立たせる（査定β版）。feature：はじめて開いたときに1回だけホームへ自動で置く。
    icon：共通/icons/ の絵。FUDOSAN_ICONS_READY が true のときだけ使い、それまでは svg（細い線の記号）を出す。 */
 window.FUDOSAN_ICONS_READY = true;
 window.FUDOSAN_TOOLS = [
+  { id: "satei", name: "査定β版", path: "査定/index.html", plan: "monthly", accent: true, feature: true,
+    desc: "所在地から都市計画・周辺相場（調整区域は通常と2本立て）・連たんの目安を一覧に。謄本・賃貸借契約書・公図・測量図を読み込み、面積・権利関係・土地形状を整理します。",
+    svg: '<path d="M4 15L16 5l12 10M7 13v14h18V13"/><path d="M12.5 15l3.5 4.5 3.5-4.5M16 19.5v5M12.8 20.5h6.4M12.8 23h6.4"/>' },
   { id: "chukai", name: "仲介手数料", path: "シミュレーター/chukai.html", plan: "free", icon: "chukai.png",
     desc: "売買と賃貸の上限。土地と建物を分けて、課税事業者・免税事業者、800万円以下の特例まで。",
     svg: '<path d="M4 12h19l-5-5M28 20H9l5 5"/><path d="M13 16h6"/>' },

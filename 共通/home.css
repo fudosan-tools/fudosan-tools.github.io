@@ -94,3 +94,10 @@ main { position: relative; z-index: 1; max-width: 640px; margin: 0 auto; padding
 .fine { margin: 14px 0 0; font: 400 .6875rem/1.8 -apple-system, 'Hiragino Sans', sans-serif; color: var(--ink-500); }
 
 .toast { position: fixed; left: 50%; bottom: calc(126px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20; width: max-content; max-width: 88vw; padding: 10px 16px; font: 400 .75rem/1.7 -apple-system, 'Hiragino Sans', sans-serif; color: var(--paper-000); background: rgba(10, 10, 10, .92); border: 1px solid var(--on-dark-m); }
+
+/* 査定β版：ほかと違う色のタイル（朱色の地に白い線）と「β」の印 */
+.app.accent .tile, .tile.sm.accent { background: #b5452b; color: #fff; border-color: #b5452b; box-shadow: 0 2px 14px rgba(181, 69, 43, .55), 0 0 0 2px rgba(255, 255, 255, .85); }
+.app.accent .tile > img, .tile.sm.accent > img { filter: invert(1); }
+.tile .beta { position: absolute; right: -5px; top: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #fff; color: #b5452b; font: 700 11px/18px var(--font, sans-serif); text-align: center; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+.tile.sm .beta { right: -4px; top: -4px; }
+.editing .app.accent .tile .beta { display: none; }
