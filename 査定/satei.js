@@ -39,8 +39,8 @@
     pin = ring = ring100 = null;
     if (!ST.pt) return;
     var ll = [ST.pt.lat, ST.pt.lng];
-    ring = L.circle(ll, { radius: +ST.km * 1000, color: "#0a6cff", weight: 1.5, fillColor: "#0a6cff", fillOpacity: 0.05, interactive: false }).addTo(map);
-    ring100 = L.circle(ll, { radius: 100, color: "#0f172a", weight: 1.2, dashArray: "3 4", fill: false, interactive: false }).addTo(map);
+    ring = L.circle(ll, { radius: +ST.km * 1000, color: "#44c8ff", weight: 1.5, fillColor: "#44c8ff", fillOpacity: 0.07, interactive: false }).addTo(map);
+    ring100 = L.circle(ll, { radius: 100, color: "#1ed3a6", weight: 1.2, dashArray: "3 4", fill: false, interactive: false }).addTo(map);
     pin = L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: "sx-pin", iconSize: [64, 64], iconAnchor: [32, 32],
       html: '<span class="pulse"></span><span class="xh h"></span><span class="xh v"></span><span class="dot"></span>' }) }).addTo(map);
   }
@@ -819,7 +819,17 @@
     live.className = "live " + (scan ? "scan" : "done");
     $("tAddr").textContent = ST.pt.label;
     var muni = CUR.sv && CUR.sv.muni && CUR.sv.muni.name ? CUR.sv.muni.pref + CUR.sv.muni.name : "";
-    $("tGeo").innerHTML = '<span class="mono">' + Math.abs(ST.pt.lat).toFixed(6) + "°" + (ST.pt.lat >= 0 ? "N" : "S") + "　" + Math.abs(ST.pt.lng).toFixed(6) + "°" + (ST.pt.lng >= 0 ? "E" : "W") + "</span>" + (muni ? '<span class="dotsep"></span>' + esc(muni) : "");
+    var ll = Math.abs(ST.pt.lat).toFixed(6) + "°" + (ST.pt.lat >= 0 ? "N" : "S") + "　" + Math.abs(ST.pt.lng).toFixed(6) + "°" + (ST.pt.lng >= 0 ? "E" : "W");
+    $("tGeo").innerHTML = '<span class="mono">' + ll + "</span>" + (muni ? '<span class="dotsep"></span>' + esc(muni) : "");
+    if ($("mcGeo")) $("mcGeo").innerHTML = '<span class="mono">' + ll + "</span>" + (CUR.souba ? '<span class="mc-r">集計範囲 半径' + (CUR.souba.km < 1 ? CUR.souba.km * 1000 + "m" : CUR.souba.km + "km") + "</span>" : "");
+    // 相場の読み出し（種類ごとの中央値。調整区域は2本）
+    var rd = [];
+    if (CUR.souba) SC.SOUBA_TYPES.forEach(function (T) {
+      var v = CUR.souba.byType[T.type]; if (!v) return;
+      var f = function (st) { return st && st.med ? SC.fmtSouba(st.med, T.unit) : "—"; };
+      rd.push('<div class="rd"><span class="rk">' + esc(v.label) + '</span><i></i><span class="rv">' + f(v.normal) + (cho ? '<em>調整 ' + f(v.chosei) + "</em>" : "") + "</span></div>");
+    });
+    $("tRead").innerHTML = rd.length ? '<div class="rd-h"><span class="code">MARKET READOUT</span>周辺相場の中央値' + (cho ? "（通常／調整区域）" : "") + "</div>" + rd.join("") : "";
     var chips = [];
     if (sv) {
       var y = sv.youto;
