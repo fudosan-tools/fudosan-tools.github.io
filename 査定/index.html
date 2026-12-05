@@ -12,6 +12,8 @@
 <title>査定β版</title>
 <link rel="stylesheet" href="../共通/common.css?v=031a77d8">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <style>
   /* 査定β版だけで使う部品 */
   .beta { display: inline-block; font-size: 11px; letter-spacing: .08em; color: #fff; background: var(--satei, #b5452b); padding: 1px 7px; border-radius: 2px; margin-left: 6px; vertical-align: 2px; }
@@ -113,66 +115,56 @@
   table.gaiyou td .src { display: block; font-size: 11.5px; color: var(--muted); }
   table.gaiyou td.miss { color: var(--caution); }
   table.gaiyou tr.grp th { background: var(--sheet, #f3f1ec); color: var(--ink); font-weight: 700; text-align: left; letter-spacing: .05em; }
-  .print-head { display: none; }
-  /* 印刷：A4。00 物件概要が1ページ目、ほかの項目はそれぞれ新しいページから。表・図の途中では切らず、入らなければ区切りのいい所（表と表の間）で次のページへ */
-  @page { size: A4; margin: 11mm 11mm 12mm; }
-  @media print {
-    #map, #rmap { height: 250px; }
-    .jump, .drop, .drive, .no-print { display: none !important; }
-    body { font-size: 9.5pt; line-height: 1.55; }
-    .page-head { margin: 0 0 6px; } .page-head h1 { font-size: 18pt; margin: 0; } .page-head .lead { display: none; }
-    .print-head { display: block; font-size: 9pt; color: #444; margin: 2px 0 0; }
-    h2 { break-before: page; page-break-before: always; break-after: avoid; page-break-after: avoid; margin: 0 0 8px; font-size: 15pt; padding-bottom: 4px; }
-    h2#s0 { break-before: auto; page-break-before: auto; margin-top: 6px; }
-    h3, h3.rent-h { break-after: avoid; page-break-after: avoid; margin: 10px 0 4px; font-size: 11pt; }
-    thead { display: table-header-group; }
-    p.mk-legend, .rent-h + p { break-after: avoid; page-break-after: avoid; }
-    table, tr, .figures, .figure, .bus-box, .chosei-flag, .verdict, .note, #map, #rmap, .shape-wrap, svg, img, .rlegend, .kv { break-inside: avoid; page-break-inside: avoid; }
-    table.checks, table.kotsu.bus { break-inside: auto; page-break-inside: auto; }
-    .tablewrap { overflow: visible !important; }
-    table { font-size: 8.8pt; } table th, table td { padding-top: 3px !important; padding-bottom: 3px !important; }
-    td .s, .kv td .s, table.souba td .s { font-size: 7.8pt; }
-    .small, .muted.small, .src-line { font-size: 8pt; line-height: 1.5; }
-    .two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-top: 6px; }
-    .figure .v { font-size: 15pt; }
-    .notes li { font-size: 8.3pt; margin: 2px 0; }
-    .empty { font-size: 0 !important; padding: 6px 0 !important; border: 0 !important; background: none !important; }
-    .empty::after { content: "データ未入力（該当する資料・情報がありません）"; font-size: 9.5pt; color: #8a5a00; }
-    button.del { display: none !important; } select { appearance: none; -webkit-appearance: none; border: 0 !important; background: none !important; padding: 0 !important; }
-    table.gaiyou { font-size: 9.6pt; } table.gaiyou td .src { font-size: 7.8pt; }
-  }
+  /* 見た目の作り・印刷（レポートの形）は satei.css */
 </style>
+<link rel="stylesheet" href="satei.css?v=20261205c">
 </head>
-<body>
+<body class="sx">
 <nav class="toolnav" data-current="satei"></nav>
+<header class="sx-hero">
+  <div class="in">
+    <div class="sx-top">
+      <div class="eyebrow"><span class="code">SATEI / PROPERTY SURVEY</span><span class="beta">β版</span></div>
+      <h1>査定β版</h1>
+      <p class="lead">所在地から都市計画・周辺相場・交通・連たんを、物件資料から面積・権利関係・土地形状を整理します。</p>
+    </div>
+    <section class="sx-search no-print" aria-label="所在地で検索">
+      <form class="search" id="searchForm">
+        <label class="lab" for="q"><span class="code">ADDRESS</span>所在地（住居表示）</label>
+        <div class="bar">
+          <input type="search" id="q" placeholder="例：神奈川県横浜市戸塚区小雀町2215-3" autocomplete="street-address">
+          <button type="submit" class="btn primary">調査する</button>
+        </div>
+      </form>
+      <p class="msg" id="searchMsg">データを読み込んでいます。</p>
+      <p class="hint">地番ではなく住居表示（郵便の届く住所）で入力してください。地図のクリックでも地点を指定できます。</p>
+    </section>
+  </div>
+</header>
+<div class="sx-shell">
+<aside class="rail no-print" aria-label="項目">
+  <div class="rail-in">
+    <div class="rail-t">CONTENTS</div>
+    <a href="#s0"><i>00</i>物件概要</a><a href="#s1"><i>01</i>所在地・都市計画</a><a href="#s2"><i>02</i>周辺相場</a><a href="#s3"><i>03</i>調整区域・連たん</a><a href="#s4"><i>04</i>物件資料</a><a href="#s5"><i>05</i>面積</a><a href="#s6"><i>06</i>権利関係</a><a href="#s7"><i>07</i>土地形状</a><a href="#s8"><i>08</i>算出方法と注記</a>
+    <button type="button" class="btn rail-print" onclick="window.print()">PDF・印刷</button>
+  </div>
+</aside>
 <main class="page">
-  <header class="page-head">
-    <div class="eyebrow">査定シート<span class="beta">β版</span></div>
-    <h1>査定β版</h1>
-    <p class="print-head" id="printHead"></p>
-    <p class="lead">所在地を入力すると、都市計画（区域区分・用途地域・建ぺい率・容積率等）、周辺の取引相場、市街化調整区域の場合は連たんの目安を一覧で表示します。登記事項証明書・賃貸借契約書・公図・地積測量図などの物件資料（PDF・画像・Googleドライブ）を読み込むと、面積・権利関係・土地形状を整理します。</p>
-    <nav class="jump no-print" aria-label="項目">
-      <a href="#s0">物件概要</a><a href="#s1">所在地・都市計画</a><a href="#s2">周辺相場</a><a href="#s3">調整区域・連たん</a><a href="#s4">物件資料</a><a href="#s5">面積</a><a href="#s6">権利関係</a><a href="#s7">土地形状</a><a href="#s8">算出方法と注記</a>
-    </nav>
-  </header>
+  <!-- 印刷したときだけ出る、レポートの頭（1ページ目） -->
+  <div class="rep-mast">
+    <div class="rep-band"><span>調査資料</span><span>査定補助資料（β版）</span><span id="repNo"></span></div>
+    <div class="rep-title"><div class="rep-kind">【調査資料】</div><div class="rep-addr" id="repAddr"></div></div>
+    <dl class="rep-meta"><div><dt>作成日</dt><dd id="repDate"></dd></div><div><dt>基礎資料</dt><dd id="repSrc"></dd></div><div><dt>位置づけ</dt><dd>公開データと資料の自動読み取りによる目安。原本・役所・現地で確認すること</dd></div></dl>
+  </div>
+  <p class="print-head" id="printHead"></p>
+  <section class="summary-wrap" aria-label="概要の数字"><div class="sum-t"><span class="code">KEY FIGURES</span>主要指標</div><div id="summary" class="summary"><div class="kpi"><div class="k">区域区分</div><div class="v"><span class="na">—</span></div><div class="s">所在地を入力</div></div></div></section>
 
   <!-- 00 物件概要（印刷すると1ページ目） -->
-  <h2 id="s0"><span class="no">00</span>物件概要</h2>
+  <h2 id="s0" data-en="PROPERTY OUTLINE"><span class="no">00</span>物件概要</h2>
   <div id="gaiyou"><div class="empty">所在地を入力するか、物件資料を読み込むと表示します。</div></div>
 
   <!-- 01 所在地・都市計画 -->
-  <h2 id="s1"><span class="no">01</span>所在地・都市計画</h2>
-  <section class="panel no-print" aria-label="所在地で検索">
-    <form class="search" id="searchForm">
-      <div class="field">
-        <label class="lab" for="q">所在地（住居表示）</label>
-        <input type="search" id="q" placeholder="例：神奈川県横浜市戸塚区小雀町2215-3" autocomplete="street-address">
-      </div>
-      <button type="submit" class="btn primary">検索</button>
-    </form>
-    <p class="msg" id="searchMsg">データを読み込んでいます。</p>
-    <p class="muted small" style="margin:0">地番ではなく住居表示（郵便の届く住所）で入力してください。都道府県名から入力すると確実です。地図のクリックでも地点を指定できます。</p>
-  </section>
+  <h2 id="s1" data-en="LOCATION / ZONING"><span class="no">01</span>所在地・都市計画</h2>
   <div class="two">
     <div><div id="map" role="application" aria-label="地図。クリックした地点を査定します"></div>
       <p class="muted small" style="margin:6px 0 0">赤丸：査定地点／実線の円：相場の集計範囲（町の代表点で判定）／点線の円：半径100m（連たんの目安）</p></div>
@@ -182,7 +174,7 @@
   <div id="kotsu"><div class="empty">所在地を指定すると表示します。</div></div>
 
   <!-- 02 周辺相場 -->
-  <h2 id="s2"><span class="no">02</span>周辺相場</h2>
+  <h2 id="s2" data-en="MARKET"><span class="no">02</span>周辺相場</h2>
   <div class="row no-print" style="gap:10px;align-items:center;margin:0 0 8px">
     <span class="small">集計範囲</span>
     <div class="seg" id="kmSeg"><button type="button" data-km="0.5">500m</button><button type="button" data-km="1" class="on">1km</button><button type="button" data-km="2">2km</button><button type="button" data-km="3">3km</button></div>
@@ -191,14 +183,14 @@
   <div id="souba"><div class="empty">所在地を指定すると表示します。</div></div>
 
   <!-- 03 調整区域・連たん -->
-  <h2 id="s3"><span class="no">03</span>市街化調整区域・連たん</h2>
+  <h2 id="s3" data-en="URBANIZATION CONTROL"><span class="no">03</span>市街化調整区域・連たん</h2>
   <div id="rentanVerdict"></div>
   <div id="rentan"><div class="empty">所在地を指定すると表示します。</div></div>
   <div id="rentanBody" hidden>
     <h3>条件と判定</h3>
     <div id="rentanChecks"></div>
-    <h3>資料で分からないことの入力</h3>
-    <p class="small" style="margin:0 0 6px">登記・評価証明・検査済証を読み込むと自動で反映します。資料が手元にない項目は、確認できた内容を選んでください（この端末に保存）。</p>
+    <h3 class="no-print">資料で分からないことの入力</h3>
+    <p class="small no-print" style="margin:0 0 6px">登記・評価証明・検査済証を読み込むと自動で反映します。資料が手元にない項目は、確認できた内容を選んでください（この端末に保存）。</p>
     <div id="rentanInputs" class="rinputs no-print"></div>
     <h3>連たんの計測（地図）</h3>
     <div id="rentanFigures"></div>
@@ -213,7 +205,7 @@
   </div>
 
   <!-- 04 物件資料 -->
-  <h2 id="s4"><span class="no">04</span>物件資料の読み込み</h2>
+  <h2 id="s4" data-en="DOCUMENTS"><span class="no">04</span>物件資料の読み込み</h2>
   <p class="small">登記事項証明書（謄本）・固定資産評価証明・売買契約書・重要事項説明書・賃貸借契約書・借地契約書・公図・地積測量図・マイソクを読み込めます。資料はこの端末の中だけで読み取り、外部には送信しません。</p>
   <div class="drop no-print" id="drop">
     <p style="margin:0 0 8px">ここにPDF・画像をドラッグするか、ファイルを選択してください（複数可）</p>
@@ -240,15 +232,15 @@
   <div id="docs"><div class="empty">まだ資料がありません。</div></div>
 
   <!-- 05 面積 -->
-  <h2 id="s5"><span class="no">05</span>面積</h2>
+  <h2 id="s5" data-en="AREA"><span class="no">05</span>面積</h2>
   <div id="area"><div class="empty">資料を読み込むと表示します。</div></div>
 
   <!-- 06 権利関係 -->
-  <h2 id="s6"><span class="no">06</span>権利関係</h2>
+  <h2 id="s6" data-en="RIGHTS"><span class="no">06</span>権利関係</h2>
   <div id="rights"><div class="empty">登記事項証明書・賃貸借契約書などを読み込むと表示します。</div></div>
 
   <!-- 07 土地形状 -->
-  <h2 id="s7"><span class="no">07</span>土地形状</h2>
+  <h2 id="s7" data-en="LOT SHAPE"><span class="no">07</span>土地形状</h2>
   <div id="shape"><div class="empty">地積測量図・公図を読み込むと表示します。</div></div>
   <section class="panel no-print" style="margin-top:12px">
     <h3>座標求積表の入力（読み取れない場合）</h3>
@@ -258,7 +250,7 @@
   </section>
 
   <!-- 08 算出方法と注記 -->
-  <h2 id="s8"><span class="no">08</span>算出方法と注記</h2>
+  <h2 id="s8" data-en="METHODOLOGY"><span class="no">08</span>算出方法と注記</h2>
   <ul class="notes">
     <li><b>本シートは査定の補助資料（β版）です。</b>表示内容は公開データと資料の自動読み取りに基づく目安で、正確性を保証しません。都市計画・建築の可否は市区町村の窓口、権利関係は登記事項証明書の原本、面積・境界は測量図と現地で必ず確認してください。</li>
     <li>都市計画：物件調査と同じデータ（東京都都市整備局「都市計画決定情報GISデータ」、国土交通省「国土数値情報（都市計画決定情報）」2024年度版等、CC BY 4.0）を加工して表示しています。時点は市区町村ごとに異なります。</li>
@@ -272,6 +264,7 @@
   </ul>
   <p style="margin:16px 0"><button type="button" class="btn no-print" onclick="window.print()">査定シートを印刷する</button> <button type="button" class="btn link no-print" id="resetAll">入力と資料をすべて消去</button></p>
 </main>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="../共通/tools.js?v=031a77d8"></script>
@@ -285,12 +278,12 @@
 <script src="../物件ノート/drive.js"></script>
 <script src="../物件調査/survey_core.js"></script>
 <script src="../接道/setsudou.js"></script>
-<script src="../相場マップ試作/web/walkroute.js?v=20261205b"></script>
-<script src="bus_est.js?v=20261205b"></script>
-<script src="satei_core.js?v=20261205b"></script>
-<script src="rentan_core.js?v=20261205b"></script>
-<script src="rent_est.js?v=20261205b"></script>
+<script src="../相場マップ試作/web/walkroute.js?v=20261205c"></script>
+<script src="bus_est.js?v=20261205c"></script>
+<script src="satei_core.js?v=20261205c"></script>
+<script src="rentan_core.js?v=20261205c"></script>
+<script src="rent_est.js?v=20261205c"></script>
 <script src="reader.js"></script>
-<script src="satei.js?v=20261205b"></script>
+<script src="satei.js?v=20261205c"></script>
 </body>
 </html>

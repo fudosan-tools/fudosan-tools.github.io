@@ -74,8 +74,11 @@
   $("searchForm").addEventListener("submit", function (e) { e.preventDefault(); search($("q").value); });
 
   var seq = 0;
+  // 住所の全角の数字・ハイフンを半角に（「小雀町２２１５番地」→「小雀町2215番地」。表示・PDFの題名をそろえるため）
+  function half(t) { return String(t || "").replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[－‐]/g, "-"); }
+  if (ST.pt && ST.pt.label) ST.pt.label = half(ST.pt.label);
   function setPoint(lat, lng, label, zoom) {
-    ST.pt = { lat: lat, lng: lng, label: label }; save();
+    ST.pt = { lat: lat, lng: lng, label: half(label) }; save();
     drawPin();
     if (zoom) fitRing(); else map.panTo([lat, lng]);
     run();
@@ -86,7 +89,7 @@
     $("cityPlan").innerHTML = '<p class="muted">都市計画を取得しています…</p>';
     $("souba").innerHTML = '<p class="muted">周辺相場を集計しています…</p>';
     $("rentan").innerHTML = '<p class="muted">取得しています…</p>';
-    $("kotsu").innerHTML = '<p class="muted">最寄駅・バス停を調べています…</p>'; CUR.kotsu = null;
+    $("kotsu").innerHTML = '<p class="muted">最寄駅・バス停を調べています…</p>'; CUR.kotsu = null; CUR.verdict = null; CUR.souba = null;
     var sv = null;
     try { sv = await survey(ST.pt.lat, ST.pt.lng); } catch (e) { sv = { fail: true }; }
     if (my !== seq) return;
@@ -472,6 +475,7 @@
     if (!inp.legal && F.kensa) inp.legal = "yes";
     F.inp = inp;
     var C = RC.checklist(RX.R, RX.M, F), MK = RC.MARK;
+    CUR.verdict = C.verdict; renderSummary();
     $("rentanVerdict").innerHTML = '<div class="verdict ' + (LV[C.verdict.level] || "mid") + '"><div><div class="k">再建築の可能性（目安）</div><div class="lv">' + esc(C.verdict.level) + '</div></div><div class="small">' + esc(C.verdict.text) +
       (RX.R.generic ? "" : '<br><span class="muted">連たん ' + MK[C.st.rentan] + "　宅地性 " + MK[C.st.takuchi] + "　敷地の広さ " + MK[C.st.area] + "　建替え " + MK[C.st.rebuild] + "</span>") + "</div></div>";
     $("rentanChecks").innerHTML = '<p class="small muted mk-legend">○ 満たす　× 満たさない　△ 基準の境目（審査で判断）　？ 未確認（資料で確かめる）　－ 参考。判定は目安で、最後は開発許可の窓口（横浜市は建築局）で確認してください。</p><div class="tablewrap"><table class="checks left"><thead><tr><th>区分</th><th>条件</th><th>基準</th><th>この物件</th><th>判定</th></tr></thead><tbody>' +
@@ -700,13 +704,61 @@
     row("価格", fv("price", "万円"), "マイソク・売買契約書");
     row("現況", fv("genkyo"), "マイソク・現地");
     row("引渡し", fv("hikiwatashi"), "マイソク");
-    var h = '<div class="tablewrap"><table class="kv gaiyou"><tbody>' + rows.map(function (r) {
-      return r.grp ? '<tr class="grp"><th colspan="2">' + r.grp + "</th></tr>" : "<tr><th>" + r.k + "</th><td" + (r.v.miss ? ' class="miss"' : "") + ">" + r.v.h + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    // 区分ごとに1つの表にして、広い画面と印刷では2段に並べる
+    var h = '<div class="gaiyou-cols">', open = false;
+    rows.forEach(function (r) {
+      if (r.grp) { if (open) h += "</tbody></table>"; h += '<table class="kv gaiyou"><thead><tr class="grp"><th colspan="2">' + r.grp + "</th></tr></thead><tbody>"; open = true; return; }
+      h += "<tr><th>" + r.k + "</th><td" + (r.v.miss ? ' class="miss"' : "") + ">" + r.v.h + "</td></tr>";
+    });
+    h += (open ? "</tbody></table>" : "") + "</div>";
     var nMiss = rows.filter(function (r) { return r.v && r.v.miss; }).length;
     h += '<p class="muted small">' + (has ? "読み込んだ資料 " + docs.length + "件と" : "物件資料は未読込です。") + "所在地の都市計画データから作成しています。" + (nMiss ? "「未入力」「資料不十分」の項目（" + nMiss + "件）は、かっこ内の資料を読み込むか、原本・現地で確認してください。" : "") + "</p>";
     $("gaiyou").innerHTML = h;
     var d = new Date(), ds = d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日";
     $("printHead").textContent = "作成日 " + ds + (ST.pt ? "　所在地 " + ST.pt.label : "");
+    // PDF の題名（印刷で保存するときのファイル名）：β版は「【調査資料】住所」（SHUさん 2026-12-05）
+    var addr = ST.pt ? ST.pt.label : first("address") ? first("address").value : "";
+    document.title = addr ? "【調査資料】" + addr : "査定β版";
+    document.documentElement.style.setProperty("--rep-title", JSON.stringify(addr ? "【調査資料】" + addr : "【調査資料】"));   // 印刷の各ページの上
+    document.documentElement.style.setProperty("--rep-date", JSON.stringify(ds));
+    SUMMARY.addr = addr; SUMMARY.date = ds; SUMMARY.land = surveyed || stated || (hon.length && sum.hon) || null; SUMMARY.nMiss = nMiss; SUMMARY.nDocs = docs.length;
+    renderSummary();
+  }
+
+  // ---------------------------------------------------------------- 概要の数字（画面のいちばん上と、印刷の1ページ目）
+  var SUMMARY = {};
+  function renderSummary() {
+    var el = $("summary"); if (!el) return;
+    var sv = CUR.sv && !CUR.sv.fail && CUR.sv.inData ? CUR.sv : null, y = sv && sv.youto, cho = isChosei();
+    var cards = [];
+    var card = function (k, v, s, cls) { cards.push('<div class="kpi' + (cls ? " " + cls : "") + '"><div class="k">' + k + '</div><div class="v">' + (v || '<span class="na">—</span>') + "</div>" + (s ? '<div class="s">' + s + "</div>" : "") + "</div>"); };
+    card("区域区分", sv ? esc(sv.kuiki ? sv.kuiki.name : sv.toshiKeikaku ? "非線引き" : "—") : null, sv ? (y ? esc(y.name) : cho ? "用途地域の指定なし" : "用途地域なし") : "所在地を入力", cho ? "warn" : "");
+    card("建ぺい率／容積率", y && (y.kenpei > 0 || y.youseki > 0) ? (y.kenpei > 0 ? y.kenpei : "—") + '<small>%</small> / ' + (y.youseki > 0 ? y.youseki : "—") + "<small>%</small>" : cho ? '<span class="t">許可の内容による</span>' : null, sv && sv.bouka && sv.bouka.state === "yes" ? esc(sv.bouka.name) : sv ? "防火の指定なし" : "");
+    var land = CUR.souba && CUR.souba.byType["宅地(土地)"], lm = land && (cho && land.chosei.med ? land.chosei : land.normal);
+    card(cho ? "土地の相場（調整区域）" : "土地の相場", lm && lm.med ? SC.fmtSouba(lm.med, "tsubo").replace("万円/坪", "<small>万円/坪</small>") : null, lm && lm.nAll ? "中央値・" + lm.nAll + "件" + (lm.nAll < C.MIN_N ? "（参考値）" : "") + "・半径" + (CUR.souba.km < 1 ? CUR.souba.km * 1000 + "m" : CUR.souba.km + "km") : CUR.souba ? "取引なし" : "");
+    var K = CUR.kotsu, s0 = K && K.stas.filter(function (x) { return x.walk != null; })[0], kv = null, ks = "";
+    if (s0) { kv = esc(s0.name) + '<small>駅</small> ' + BUSE.walkMin(s0.walk) + "<small>分</small>"; ks = "徒歩・道のり約" + (Math.round(s0.walk / 10) * 10).toLocaleString() + "m"; }
+    var b = K && K.stops.filter(function (x) { return BUSE.bestGo(x); })[0];
+    if (b && (!s0 || BUSE.walkMin(s0.walk) > 15)) { var g = BUSE.bestGo(b), rd = BUSE.ride(g.km), w = BUSE.walkMin(b.walk != null ? b.walk : b.d * 1.3);
+      kv = esc(g.sta) + '<small>駅</small> ' + (rd[1] === 0 ? w : (w + rd[0]) + "–" + (w + rd[1])) + "<small>分</small>"; ks = "バス便：「" + esc(b.name) + "」停 徒歩" + w + "分＋乗車"; }
+    card("交通（駅まで）", kv, ks || (K ? "駅・バス停が近くにありません" : ""));
+    if (cho) card("再建築の可能性", CUR.verdict ? esc(CUR.verdict.level) : null, CUR.verdict ? "連たん等の条件から見た目安" : "03で判定", CUR.verdict ? "lv-" + (LV[CUR.verdict.level] || "mid") : "");
+    else card("土地面積", SUMMARY.land ? n2(SUMMARY.land) + "<small>㎡</small>" : null, SUMMARY.land ? n2(SUMMARY.land / TSUBO) + "坪" : "資料の読み込みで表示");
+    el.innerHTML = cards.join("");
+    // 印刷の表紙の情報
+    if ($("repAddr")) $("repAddr").textContent = SUMMARY.addr || "（所在地 未入力）";
+    if ($("repDate")) $("repDate").textContent = SUMMARY.date || "";
+    if ($("repNo")) { var d = new Date(); $("repNo").textContent = "SR-" + d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0") + "-" + (ST.pt ? String(Math.abs(Math.round(ST.pt.lat * 1e4 + ST.pt.lng * 1e4)) % 10000).padStart(4, "0") : "0000"); }
+    if ($("repSrc")) $("repSrc").textContent = SUMMARY.nDocs ? "所在地の公開データ＋物件資料 " + SUMMARY.nDocs + "件" : "所在地の公開データ（物件資料は未読込）";
+    railStatus();
+  }
+  // 左の目次：中身が入った項目に印
+  function railStatus() {
+    var map = { s0: "gaiyou", s1: "cityPlan", s2: "souba", s3: "rentan", s4: "docs", s5: "area", s6: "rights", s7: "shape" };
+    [].forEach.call(document.querySelectorAll(".rail a[href^='#s']"), function (a) {
+      var id = a.getAttribute("href").slice(1), box = map[id] ? $(map[id]) : null;
+      a.classList.toggle("has", !!(box && !box.querySelector(".empty") && box.textContent.trim()));
+    });
   }
 
   // ---------------------------------------------------------------- 05〜07 まとめ
@@ -867,6 +919,13 @@
   });
 
   // ---------------------------------------------------------------- 消去・はじめ
+  // 左の目次：いま見ている項目に印（画面だけ）
+  (function () {
+    var links = [].slice.call(document.querySelectorAll(".rail a[href^='#s']")); if (!links.length) return;
+    var heads = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); }).filter(Boolean), tick = 0;
+    function spy() { tick = 0; var cur = heads[0].id; heads.forEach(function (h) { if (h.getBoundingClientRect().top < 140) cur = h.id; }); links.forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + cur); }); }
+    window.addEventListener("scroll", function () { if (!tick) tick = requestAnimationFrame(spy); }, { passive: true }); spy();
+  })();
   $("resetAll").addEventListener("click", function () {
     if (!confirm("所在地と読み込んだ資料の読み取り結果をすべて消去します。よろしいですか？")) return;
     ST = { q: "", pt: null, km: "1", docs: [], coords: "" }; PREVIEW = {}; save(); location.reload();
