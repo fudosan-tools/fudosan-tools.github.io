@@ -471,6 +471,10 @@ html:not([data-theme="light"]) .sx #rmap .leaflet-tile-pane { filter: invert(1) 
 .gs-figs figcaption { font-size: 7.6pt; font-weight: 700; color: var(--g-ink); border-left: 1mm solid var(--g-em); padding-left: 1.5mm; margin-bottom: 1mm; }
 .gs-box { position: relative; border: .25mm solid var(--g-rule); overflow: hidden; background: #fff; min-height: 0; }
 .gs-plan svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gs-figs.one { grid-template-columns: 1fr; }
+.gs-photo img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; display: block; }
+.gs-photo.fit img { object-fit: contain; background: #fff; }
+.gs-stage.drop { outline: 2px dashed var(--accent); outline-offset: -6px; }
 .sx .gs-plan .shape-svg { background: #fff; border: 0; border-radius: 0; max-width: none; margin: 0; }
 .sx .gs-plan .shape-svg polygon { fill: #eef6f3; stroke: #0b7d64; }
 .sx .gs-plan .shape-svg text { fill: #33404f; }
@@ -497,7 +501,7 @@ table.gs-t col.a { width: 28mm; }
 .gs-obi .taiyo b .gs-miss .scr { font-size: 8pt; font-weight: 600; }
 .gs-obi .taiyo i { font-style: normal; font-size: 7pt; }
 .gs-obi .taiyo .fee { margin-top: .9mm; padding-top: .7mm; border-top: .2mm dotted var(--g-rule); font-size: 6.8pt; line-height: 1.35; color: var(--g-ink); width: 100%; }
-.gs-obi .taiyo .fee span { display: block; font-size: 6.2pt; color: var(--g-ink2); }
+.gs-obi .taiyo .fee:not(.gs-miss) > span { display: block; font-size: 6.2pt; color: var(--g-ink2); }
 .gs-obi .taiyo .fee.gs-miss { border-top: 0; }
 .gs-obi .co { padding: 1.5mm 3mm; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
 .gs-obi .cn { font-size: 12.5pt; font-weight: 700; }
@@ -524,6 +528,12 @@ table.gs-t col.a { width: 28mm; }
 .gs-seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .gs-auto { margin: -2px 0 8px calc(6.4em + 8px); color: var(--muted); font-size: 11.5px; line-height: 1.5; }
 #g_kindAuto { margin-left: 0; }
+#g_photoNote { margin-left: 0; }
+#g_photoNote.warn { color: var(--alert); }
+.gs-photo-ctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gs-photo-ctl .btn { cursor: pointer; padding: 6px 12px; font-size: 12.5px; }
+.gs-photo-ctl select { flex: 1 1 100%; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--rule-strong); border-radius: 5px; background: var(--paper); color: var(--ink); }
+.gs-photo-ctl [hidden] { display: none !important; }
 .gs-auto .btn.link { padding: 0 2px; font-size: 11.5px; min-height: 0; }
 .sx h3.gs-src-h { margin-top: 22px; }
 .sx h3.gs-src-h span { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 8px; }

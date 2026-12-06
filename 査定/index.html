@@ -118,7 +118,7 @@
   table.gaiyou tr.grp th { background: var(--sheet, #f3f1ec); color: var(--ink); font-weight: 700; text-align: left; letter-spacing: .05em; }
   /* 見た目の作り・印刷（レポートの形）は satei.css */
 </style>
-<link rel="stylesheet" href="satei.css?v=20261206c">
+<link rel="stylesheet" href="satei.css?v=20261206d">
 </head>
 <body class="sx">
 <nav class="toolnav" data-current="satei"></nav>
@@ -193,6 +193,14 @@
     <div class="gs-stage" id="gsStage"><div class="gs-sheet" id="gsSheet"><div class="gs-wait">所在地を入力するか、物件資料を読み込むと表示します。</div></div></div>
     <form class="gs-form no-print" id="gsForm" autocomplete="off" onsubmit="return false">
       <h3>概要書に書き足す</h3>
+      <div class="gs-fr stack"><span class="lb">物件写真</span>
+        <div class="gs-photo-ctl">
+          <label class="btn" for="g_photo">写真を選ぶ</label><input type="file" id="g_photo" accept="image/*" hidden>
+          <button type="button" class="btn" id="g_photoDel" hidden>写真を外す</button>
+          <select id="g_photoFit" data-gs="photoFit" aria-label="写真の収め方" hidden><option value="">枠いっぱい（はみ出しは切る）</option><option value="contain">全体を見せる（切らない）</option></select>
+        </div>
+      </div>
+      <p class="gs-auto small" id="g_photoNote"></p>
       <div class="gs-fr stack"><span class="lb">物件種目</span><div class="gs-seg" id="g_kindSeg" role="radiogroup" aria-label="物件種目"><button type="button" data-kind="売地">土地のみ</button><button type="button" data-kind="中古一戸建て">建物あり</button><button type="button" data-kind="土地（古家あり）">土地（古家あり）</button></div></div>
       <p class="gs-auto small" id="g_kindAuto"></p>
       <div class="gs-fr"><label for="g_price">価格（万円）</label><input id="g_price" data-gs="price" inputmode="decimal" placeholder="例：3980"></div>
@@ -370,7 +378,7 @@
 <script src="rentan_core.js?v=20261205e"></script>
 <script src="rent_est.js?v=20261205e"></script>
 <script src="reader.js"></script>
-<script src="satei.js?v=20261206c"></script>
-<script src="satei_ui.js?v=20261206c"></script>
+<script src="satei.js?v=20261206d"></script>
+<script src="satei_ui.js?v=20261206d"></script>
 </body>
 </html>

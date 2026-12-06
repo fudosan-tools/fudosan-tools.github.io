@@ -756,7 +756,8 @@
     if (c.sum && c.sum.shi) notes.push("私道負担があります（" + m2t(c.sum.shi) + "・持分換算 " + n2(c.sum.shiShare) + "㎡）。");
     String(g.bikou || "").split(/\n/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x) { notes.push(esc(x)); });
     // 図
-    var plan = c.shp && c.shp.ok ? shapeSvg(c.shp) : '<div class="gs-ph">区画図<span>地積測量図を読み込むか、07 土地形状に座標を入れると作図します</span></div>';
+    // 左の図は「物件写真」。写真が無いときは区画図（地積測量図があるとき）、それも無ければ案内図を横いっぱいに出す
+    var photo = gsPhoto(), shpOk = !!(c.shp && c.shp.ok);
     var planCap = c.shp && c.shp.ok ? "地積測量図の座標から作図（" + esc(c.shp.from) + "）。辺の数字は辺長（m）・縮尺任意" : "";
     var taiyo = g.taiyo || "", fee = feeText(g, pr);
     var d = new Date(), ds = d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日";
@@ -764,7 +765,11 @@
       '<div class="gs-name">' + (town ? esc(town) : gsMiss("所在地を入力")) + "</div>" +
       '<div class="gs-lead">' + [land.length ? "土地 " + noSrc(land[land.length - 1]).replace(/^(公簿|実測) /, "").replace(/（\d+筆）/, "") : "", house && (opt(g.bArea) || has("建物面積")) ? "建物 " + (opt(g.bArea) || noSrc(R["建物面積"].h)).replace(/（[^）]*）/g, "") : "", kofu ? "古家あり" : "", chosei ? "市街化調整区域" : has("用途地域") ? noSrc(R["用途地域"].h) : ""].filter(Boolean).join("　｜　") + "</div></div>" +
       '<div class="gs-price"><div class="k">価格</div><div class="v">' + priceH + "</div></div></header>" +
-      '<div class="gs-figs"><figure><figcaption>区画図</figcaption><div class="gs-box gs-plan">' + plan + '</div><p class="gs-cap">' + planCap + "</p></figure>" +
+      (function () {
+        var f1 = photo ? '<figure><figcaption>物件写真</figcaption><div class="gs-box gs-photo' + (g.photoFit === "contain" ? " fit" : "") + '"><img alt="物件写真" src="' + photo + '"></div><p class="gs-cap"></p></figure>'
+          : shpOk ? '<figure><figcaption>区画図</figcaption><div class="gs-box gs-plan">' + shapeSvg(c.shp) + '</div><p class="gs-cap">' + planCap + "</p></figure>" : "";
+        return '<div class="gs-figs' + (f1 ? "" : " one") + '">' + f1;
+      })() +
       '<figure><figcaption>案内図</figcaption><div class="gs-box gs-map" id="gsMap"></div><p class="gs-cap">● が対象地（所在地の検索・地図で指定した地点）</p></figure></div>' +
       '<table class="gs-t"><colgroup><col class="a"><col><col class="a"><col></colgroup><tbody>' + t + "</tbody></table>" +
       '<div class="gs-notes"><div class="t">備考</div>' + (notes.length ? notes.map(function (x) { return "<p>・" + x + "</p>"; }).join("") : '<p class="gs-miss"><span class="scr">特記事項は「概要書に書き足す」の備考に入力</span><span class="prt"></span></p>') + "</div>" +
@@ -775,8 +780,35 @@
     $("gsSheet").innerHTML = h;
     drawGsMap(); fitSheet(); gsHints(R); gsFormSync(c, pr);
   }
-  function gsFormSync(c, pr) {   // 入力欄の出し分け（種目のボタン・建物の欄・手数料の自由入力と計算）
+  // 物件写真：この端末にだけ保存（長い辺 1600px の JPEG に縮めてから）。資料の欄とは別に持つ
+  var PHOTO_KEY = "fudosanSatei.photo.v1", PHOTO = null, PHOTO_SAVED = true;
+  try { PHOTO = localStorage.getItem(PHOTO_KEY); if (PHOTO && PHOTO.indexOf("data:image/") !== 0) PHOTO = null; } catch (e) {}
+  function gsPhoto() { return PHOTO; }
+  function gsRerender() { if (GS_LAST) renderSheet(GS_LAST.R, GS_LAST.c); else gsFormSync(null, 0); }
+  function gsPhotoMsg(t) { var n = $("g_photoNote"); if (n) { n.textContent = t; n.hidden = !t; n.classList.add("warn"); } }
+  function loadPhoto(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type || "") && !/\.(jpe?g|png|webp|gif|heic|heif)$/i.test(file.name || "")) { gsPhotoMsg("写真（JPEG・PNG など）を選んでください。"); return; }
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      var k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement("canvas");
+      cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+      var cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      PHOTO = cv.toDataURL("image/jpeg", 0.85); PHOTO_SAVED = true;
+      try { localStorage.setItem(PHOTO_KEY, PHOTO); } catch (e) { PHOTO_SAVED = false; }
+      gsRerender();
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); gsPhotoMsg("この写真は読み込めませんでした。JPEG か PNG にしてから選んでください（iPhone の HEIC は、写真アプリの「書き出す」で JPEG にできます）。"); };
+    img.src = url;
+  }
+  function gsFormSync(c, pr) {   // 入力欄の出し分け（写真・種目のボタン・建物の欄・手数料の自由入力と計算）
     var g = ST.gs || {}, kind = gsKind(c), auto = !GS_KIND_LABEL[g.kind];
+    var pl = document.querySelector('label[for="g_photo"]'); if (pl) pl.textContent = PHOTO ? "写真を差し替える" : "写真を選ぶ";
+    var pd = $("g_photoDel"); if (pd) pd.hidden = !PHOTO;
+    var pf = $("g_photoFit"); if (pf) pf.hidden = !PHOTO;
+    var pn = $("g_photoNote");
+    if (pn) { pn.classList.remove("warn"); pn.textContent = PHOTO ? (PHOTO_SAVED ? "写真はこの端末にだけ保存しています。" : "端末の保存容量が足りないため、写真は画面を閉じると消えます。") : "写真が無いときは、" + (c && c.shp && c.shp.ok ? "代わりに区画図（地積測量図から作図）を" : "案内図を横いっぱいに") + "出します。外観の写真や、間取り図の画像も使えます。"; pn.hidden = false; }
     Array.prototype.forEach.call(document.querySelectorAll("#g_kindSeg button"), function (b) { var on = b.getAttribute("data-kind") === kind; b.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false"); b.setAttribute("role", "radio"); });
     var au = $("g_kindAuto");
     if (au) au.innerHTML = auto ? "いまは自動：" + (c && c.bldgs && c.bldgs.length ? "建物の登記があるので「建物あり」" : "建物の登記が無いので「土地のみ」") + "。ボタンで変えられます。" : '手で選んだ種目です。<button type="button" class="btn link" id="g_kindReset">自動に戻す</button>';
@@ -819,6 +851,13 @@
       if (GS_LAST) renderSheet(GS_LAST.R, GS_LAST.c); else gsFormSync(null, 0);
     });
     gsFormSync(null, 0);
+    $("g_photo").addEventListener("change", function (e) { loadPhoto(e.target.files && e.target.files[0]); e.target.value = ""; });
+    $("g_photoDel").addEventListener("click", function () { PHOTO = null; try { localStorage.removeItem(PHOTO_KEY); } catch (e) {} gsRerender(); });
+    // 概要書の紙に写真を落としても追加できる（パソコン）
+    var stg = $("gsStage");
+    stg.addEventListener("dragover", function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0) { e.preventDefault(); e.stopPropagation(); stg.classList.add("drop"); } });
+    stg.addEventListener("dragleave", function () { stg.classList.remove("drop"); });
+    stg.addEventListener("drop", function (e) { stg.classList.remove("drop"); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (!f || !/^image\//.test(f.type)) return; e.preventDefault(); e.stopPropagation(); loadPhoto(f); });
     Array.prototype.forEach.call(document.querySelectorAll("[data-obi]"), function (el) {
       var k = el.getAttribute("data-obi"); el.value = obi[k] || "";
       el.addEventListener("input", function () { var o = obiLoad(); o[k] = el.value; try { localStorage.setItem(OBI_KEY, JSON.stringify(o)); } catch (e) {} if (GS_LAST) renderSheet(GS_LAST.R, GS_LAST.c); });
@@ -1189,7 +1228,7 @@
   })();
   $("resetAll").addEventListener("click", function () {
     if (!confirm("所在地と読み込んだ資料の読み取り結果をすべて消去します。よろしいですか？")) return;
-    ST = { q: "", pt: null, km: "1", docs: [], coords: "" }; PREVIEW = {}; save(); location.reload();
+    ST = { q: "", pt: null, km: "1", docs: [], coords: "" }; PREVIEW = {}; save(); try { localStorage.removeItem(PHOTO_KEY); } catch (e) {} location.reload();
   });
   // 保存してあった資料は、読み取りの規則を直したときに新しい規則で読み直す（文は保存してある）
   ST.docs.forEach(function (d) { try { analyzeDoc(d, d.forced || null); } catch (e) {} });
