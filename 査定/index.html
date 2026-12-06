@@ -118,7 +118,7 @@
   table.gaiyou tr.grp th { background: var(--sheet, #f3f1ec); color: var(--ink); font-weight: 700; text-align: left; letter-spacing: .05em; }
   /* 見た目の作り・印刷（レポートの形）は satei.css */
 </style>
-<link rel="stylesheet" href="satei.css?v=20261206d">
+<link rel="stylesheet" href="satei.css?v=20261206e">
 </head>
 <body class="sx">
 <nav class="toolnav" data-current="satei"></nav>
@@ -209,6 +209,10 @@
       <div class="gs-fr" id="g_feeFree" hidden><label for="g_feeTxt">手数料の文</label><input id="g_feeTxt" data-gs="feeTxt" placeholder="例：買主様より（3%＋6万円）×消費税"></div>
       <p class="gs-auto small" id="g_feeCalc"></p>
       <div class="gs-fr"><label for="o_company">業者名</label><input id="o_company" data-obi="company" placeholder="例：〇〇不動産株式会社"></div>
+      <h3>交通<span>徒歩の分数は道のり80m＝1分（端数は切り上げ）。物件ごとに地図で確かめてから使う</span></h3>
+      <div id="g_kotsuList" class="gs-kts"></div>
+      <div class="gs-fr wide"><label for="g_kotsu">交通（手で書く）</label><textarea id="g_kotsu" data-gs="kotsu" rows="2" placeholder="書くと、上の計算より優先して概要書に出します。1行に1つ"></textarea></div>
+      <p class="gs-auto small" id="g_kotsuNote">計算はGoogleマップ・ナビタイムより短めに出ることがあります（15地点の比較で多くは差50m以内、最大約160m＝2分）。リンクの地図に表示された<b>道のり（m）</b>を入れると、80m＝1分で分数を出しなおします。地図サービスの「◯分」は歩行速度の基準が異なるため使わないでください。ナビタイムは運賃の表示が無い（徒歩のみの）ルートを見てください。</p>
       <h3>土地</h3>
       <div class="gs-fr"><label for="g_road">接道状況</label><input id="g_road" data-gs="road" placeholder="例：南側 公道 幅員4.0m 間口8.5m"></div>
       <div class="gs-fr"><label for="g_kenri">土地の権利</label><input id="g_kenri" data-gs="kenri" placeholder="例：所有権"></div>
@@ -378,7 +382,7 @@
 <script src="rentan_core.js?v=20261205e"></script>
 <script src="rent_est.js?v=20261205e"></script>
 <script src="reader.js"></script>
-<script src="satei.js?v=20261206d"></script>
-<script src="satei_ui.js?v=20261206d"></script>
+<script src="satei.js?v=20261206e"></script>
+<script src="satei_ui.js?v=20261206e"></script>
 </body>
 </html>

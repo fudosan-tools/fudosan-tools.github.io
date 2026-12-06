@@ -216,15 +216,63 @@
   function rideTxt(km) { var x = BUSE.ride(km); return !x ? "—" : x[1] === 0 ? "駅前" : "約" + x[0] + "〜" + x[1] + "分"; }
   function ttLink(stop) { return "https://www.google.com/search?q=" + encodeURIComponent(stop.name + " バス停 時刻表 " + BUSE.opShort(stop.op)); }
   // 物件概要の「交通」の行に出す1行（いちばん近い駅か、バス便）
-  function kotsuLine(K) {
-    if (!K) return null;
-    var s0 = K.stas.filter(function (x) { return x.walk != null; })[0], parts = [];
-    if (s0) parts.push(esc(s0.name) + "駅 徒歩" + BUSE.walkMin(s0.walk) + "分");
-    var b = K.stops.filter(function (x) { return BUSE.bestGo(x); })[0];
-    if (b && (!s0 || BUSE.walkMin(s0.walk) > 15)) { var g = BUSE.bestGo(b), w = b.walk != null ? b.walk : b.d * 1.3, rd = BUSE.ride(g.km);
-      parts.push(esc(g.sta) + "駅 バス" + (rd[1] === 0 ? "" : "約" + rd[0] + "〜" + rd[1] + "分") + "「" + esc(b.name) + "」停 徒歩" + BUSE.walkMin(w) + "分"); }
-    if (!parts.length) return null;
-    return "（参考）" + parts.join("／") + '<span class="src">国土数値情報の駅・バス停から計算した目安（01 交通）。物件の交通はマイソク・現地で確認</span>';
+  function kotsuLine(K) {   // 概要書の「交通」と同じ行（地図で確かめた道のりがあれば、その分数）
+    var KI = gsKotsuItems(K); if (!KI.length) return null;
+    return "（参考）" + gsKotsuSort(KI).map(function (it) { return esc(gsKotsuText(it)) + (it.ver ? "（地図で確認）" : ""); }).join("／") + '<span class="src">国土数値情報の駅・バス停と地理院の道路から計算した目安（01 交通）。物件の交通はマイソク・現地で確認</span>';
+  }
+  function gsKotsuSort(KI) { return KI.slice().sort(function (a, b) { return a.kind === b.kind ? a.min - b.min : a.kind === "sta" ? -1 : 1; }); }
+  // 概要書の「交通」：路線名をマイソクの書き方に（「東日本旅客鉄道 中央線」→「JR中央線」）
+  function gsLine(raw) {
+    var p = String(raw || "").split("、")[0].split(" "), op = p[0] || "", ln = p.slice(1).join(" ");
+    if (!ln) return op;
+    var strip = function (x) { return x.replace(/^\d+号線/, "").replace(/分岐線$/, ""); }, par = function (x) { var m = x.match(/\((.+)\)/); return m ? m[1] : x; };
+    if (/旅客鉄道$/.test(op)) return "JR" + ln;
+    if (op === "東京地下鉄") return "東京メトロ" + strip(ln);
+    if (op === "東京都") return /号線/.test(ln) ? "都営" + strip(ln) : ln === "荒川線" ? "都電荒川線" : ln;
+    if (op === "大阪市高速電気軌道") return "Osaka Metro" + par(ln);
+    if (op === "横浜市") return "横浜市営地下鉄" + (/^4号線/.test(ln) ? "グリーンライン" : "ブルーライン");
+    if (op === "名古屋市") return "名古屋市営地下鉄" + strip(ln);
+    if (op === "福岡市") return "福岡市地下鉄" + par(ln);
+    if (/^(札幌市|仙台市|京都市|神戸市)$/.test(op)) return op + "営地下鉄" + ln;
+    var SH = { "近畿日本鉄道": "近鉄", "京浜急行電鉄": "京急", "西日本鉄道": "西鉄", "名古屋鉄道": "名鉄", "相模鉄道": "" };
+    var sh = op in SH ? SH[op] : op.replace(/(電気鉄道|電鉄|鉄道)$/, "");
+    if (!(op in SH) && !/^(阪急|阪神|京阪|南海|京成|京王|東急|東武|西武|小田急|山陽|神戸|北総|新京成|秩父)$/.test(sh)) sh = op;   // 略し方が決まっていない会社は、会社名をそのまま
+    return ln.indexOf(sh) === 0 ? ln : sh + ln;
+  }
+  // 地図で確かめた道のり（m）。地点ごとに持つ（所在地を変えたら使わない）
+  function kmKey(k) { return (ST.pt ? ST.pt.lat.toFixed(5) + "," + ST.pt.lng.toFixed(5) : "") + "|" + k; }
+  function kmGet(k) { var v = ((ST.gs || {}).kotsuM || {})[kmKey(k)]; return v > 0 ? v : null; }
+  // 概要書に出す交通：近い駅（2つ目は徒歩20分以内のとき）＋ 駅まで徒歩15分をこえるときはバス便
+  function gsKotsuItems(K) {
+    if (!K || !ST.pt) return [];
+    var out = [], st = K.stas.filter(function (x) { return x.walk != null; }).sort(function (a, b) { return a.walk - b.walk; });   // 入力欄の並びは計算の順のまま（打っている間に並びが変わらないように）
+    st.forEach(function (x, i) { var key = "s:" + x.name, vm = kmGet(key), min = BUSE.walkMin(vm || x.walk);
+      if (i === 0 || (i === 1 && min <= 20)) out.push({ key: key, kind: "sta", name: x.name + "駅", lat: x.lat, lng: x.lng, calc: x.walk, ver: vm, min: min, head: gsLine(x.lines) + "「" + x.name + "」駅" }); });
+    var b = K.stops.filter(function (x) { return BUSE.bestGo(x); })[0], s0 = out[0];
+    if (b && (!s0 || s0.min > 15)) { var g = BUSE.bestGo(b), rd = BUSE.ride(g.km), key = "b:" + b.name, calc = b.walk != null ? b.walk : b.d * 1.3, vm = kmGet(key);
+      out.push({ key: key, kind: "bus", name: b.name, lat: b.lat, lng: b.lng, calc: calc, straight: b.walk == null, ver: vm, min: BUSE.walkMin(vm || calc), head: "バス「" + b.name + "」停", op: BUSE.opShort(b.op), tail: rd && rd[1] > 0 ? "（" + g.sta + "駅までバス約" + rd[0] + "〜" + rd[1] + "分）" : "" }); }
+    return out;
+  }
+  function gsKotsuText(it) { return it.head + " 徒歩" + it.min + "分" + (it.tail || ""); }
+  function gsMapLinks(it) {
+    var o = ST.pt.lat + "," + ST.pt.lng;
+    var gg = "https://www.google.com/maps/dir/?api=1&origin=" + o + "&destination=" + encodeURIComponent(it.kind === "sta" ? it.name : it.lat + "," + it.lng) + "&travelmode=walking";
+    var nv = "https://www.navitime.co.jp/maps/routeResult?start=" + encodeURIComponent(JSON.stringify({ name: "物件", lat: ST.pt.lat, lon: ST.pt.lng })) + "&goal=" + encodeURIComponent(JSON.stringify({ name: it.name, lat: it.lat, lon: it.lng })) + "&type=walk&walk-speed=standard&walk-route=recommend";
+    return '<a href="' + esc(gg) + '" target="_blank" rel="noopener">Googleマップ</a><a href="' + esc(nv) + '" target="_blank" rel="noopener">NAVITIME</a>';
+  }
+  function gsKotsuForm() {   // 入力欄「交通」：計算した行ごとに、地図のリンクと「地図の道のり」の欄
+    var box = $("g_kotsuList"); if (!box) return;
+    var KI = gsKotsuItems(CUR.kotsu), sig = (ST.pt ? kmKey("") : "") + KI.map(function (it) { return it.key; }).join("/");
+    var stat = function (it) { var cm = BUSE.walkMin(it.calc), d = it.min - cm;
+      return it.ver ? '<span class="ok">地図で確認：道のり' + Math.round(it.ver).toLocaleString() + "m → 徒歩" + it.min + "分</span>（計算は約" + (Math.round(it.calc / 10) * 10).toLocaleString() + "m・" + cm + "分" + (d ? "。差 " + (d > 0 ? "+" : "") + d + "分" : "。同じ") + "）"
+        : '<span class="ng">地図で未確認</span>　' + (it.op ? "バス会社：" + esc(it.op) + "。" : "") + '計算：道のり約' + (Math.round(it.calc / 10) * 10).toLocaleString() + "m" + (it.straight ? "（道路データが無いため直線×1.3）" : "") + " → 徒歩" + cm + "分"; };
+    if (!KI.length) { box.dataset.sig = ""; box.innerHTML = '<p class="gs-auto small" style="margin-left:0">' + (!ST.pt ? "所在地を入力すると、最寄駅までの徒歩の分数を計算します。" : !CUR.kotsu ? "最寄駅・バス停を計算しています…" : "近くに駅・バス停が見つかりません。下の欄に手で書いてください。") + "</p>"; return; }
+    if (box.dataset.sig === sig) { KI.forEach(function (it, i) { var r = box.children[i]; if (!r) return; r.querySelector(".t").textContent = gsKotsuText(it); r.querySelector(".st").innerHTML = stat(it); }); return; }
+    box.dataset.sig = sig;
+    box.innerHTML = KI.map(function (it) {
+      return '<div class="gs-kt"><div class="t">' + esc(gsKotsuText(it)) + '</div><div class="st small">' + stat(it) + "</div>" +
+        '<div class="row"><span class="lk">' + gsMapLinks(it) + '</span><label>地図の道のり<input data-km="' + esc(it.key) + '" aria-label="' + esc(it.name) + 'までの地図の道のり（m）" inputmode="numeric" placeholder="例：' + Math.round(it.calc / 10) * 10 + '" value="' + (it.ver ? Math.round(it.ver) : "") + '">m</label></div></div>';
+    }).join("");
   }
   function renderKotsu(K) {
     var R0 = bestRoute(K), h = R0 ? '<div class="route-card"><div class="rc-h"><span class="en">BEST ROUTE</span>' + (R0.bus ? "バス便でいちばん早い道すじ" : "最寄駅まで徒歩") + '</div><div class="rc-v"><span class="num">' + (R0.lo === R0.hi ? R0.lo : R0.lo + "–" + R0.hi) + "</span><small>分</small><span class=\"rc-to\">" + esc(R0.sta) + "駅まで" + (R0.bus ? "（待ち時間を除く）" : "") + "</span></div>" + routeStrip(R0, true) + "</div>" : "";
@@ -688,7 +736,7 @@
   function townOf(a) {   // 見出しは町名まで（表示規約：所在地は町または字まで）
     return String(a || "").replace(/^(東京都|北海道|京都府|大阪府|.{2,3}?県)/, "").replace(/[0-9０-９一二三四五六七八九十]+(丁目|番地?|号|-|－).*$/, "").replace(/[0-9０-９].*$/, "").trim();
   }
-  var GS_LAST = null;
+  var GS_LAST = null, GS_KDOC = "";
   var GS_KIND_LABEL = { "売地": "土地のみ", "中古一戸建て": "建物あり", "土地（古家あり）": "土地（古家あり）" };
   function gsKind(c) { var k = (ST.gs || {}).kind; return GS_KIND_LABEL[k] ? k : (c && c.bldgs && c.bldgs.length ? "中古一戸建て" : "売地"); }
   function feeYen(pr) {   // 宅建業法の報酬の上限（売買・税込）。pr は万円
@@ -727,7 +775,12 @@
     if (c.sv && c.sv.koudo) other.push(esc(c.sv.koudo.name));
     if (c.sv && c.sv.chiku && c.sv.chiku.length) other.push("地区計画あり");
     var t = tr("所在地", (full ? esc(full) : gsMiss("所在地を入力")) + (has("地番（登記）") ? '<span class="gs-sub">（地番）' + noSrc(R["地番（登記）"].h) + "</span>" : ""));
-    t += tr("交通", V("交通", null, "マイソク・重要事項説明書で確認"));
+    // 交通：手で書いた文 → 資料（マイソク等）の記載 → 計算（地図で確かめていない行は、画面だけ「地図で未確認」）
+    var KI = gsKotsuItems(CUR.kotsu), kDoc = has("交通") && !/^（参考）/.test(noSrc(R["交通"].h)) ? noSrc(R["交通"].h) : "";
+    GS_KDOC = kDoc;
+    t += tr("交通", String(g.kotsu || "").trim() ? esc(String(g.kotsu).trim()).replace(/\n+/g, "<br>") : kDoc ? kDoc :
+      KI.length ? gsKotsuSort(KI).map(function (it) { return esc(gsKotsuText(it)) + (it.ver ? "" : '<span class="gs-miss gs-unchk"><span class="scr">地図で未確認</span><span class="prt"></span></span>'); }).join("<br>") :
+      gsMiss(!ST.pt ? "所在地を入力" : !CUR.kotsu ? "計算中" : "マイソク・重要事項説明書で確認"));
     t += tr("土地面積", land.length ? land.join("<br>") : gsMiss("登記事項証明書で確認"), "私道負担", V("私道負担", null));
     t += tr("地目", V("地目"), "土地の権利", V("土地の権利", g.kenri));
     t += tr("区域区分", V("区域区分"), "用途地域", V("用途地域"));
@@ -815,6 +868,8 @@
     var bb = $("g_bldBox"); if (bb) bb.hidden = kind === "売地";
     var kr = $("g_kofuRow"); if (kr) kr.hidden = kind !== "土地（古家あり）";
     var bh = $("g_bldH"); if (bh) bh.innerHTML = kind === "土地（古家あり）" ? "古家<span>わかる範囲で。概要書の「古家」の行に出ます</span>" : "建物<span>登記事項証明書を読み込むと自動で入ります（入れた値を優先）</span>";
+    gsKotsuForm();
+    var kn = $("g_kotsuNote"); if (kn) { var kx = kn.querySelector(".pri"); if (kx) kx.remove(); var pri = String(g.kotsu || "").trim() ? "いまは「交通（手で書く）」の文を概要書に出しています。" : GS_KDOC ? "いまは読み込んだ資料（マイソク等）の交通の記載を概要書に出しています。" : ""; if (pri) kn.insertAdjacentHTML("afterbegin", '<b class="pri">' + pri + "</b>"); }
     var ff = $("g_feeFree"); if (ff) ff.hidden = g.fee !== "自由";
     var fc = $("g_feeCalc"); if (fc) { var y = feeYen(pr); fc.textContent = g.fee === "正規" ? (y ? "上限の計算：" + feeFormula(pr) + " ＝ " + y.toLocaleString("ja-JP") + "円（税込）" : "価格を入れると金額も出します。") : g.fee === "33万円" ? "800万円以下の物件の特例（報酬の上限30万円＋消費税）に合わせた書き方です。" : ""; fc.hidden = !fc.textContent; }
   }
@@ -844,6 +899,13 @@
       var k = el.getAttribute("data-gs"); el.value = (ST.gs || {})[k] || "";
       el.addEventListener("input", function () { ST.gs = ST.gs || {}; ST.gs[k] = el.value; save(); if (GS_LAST) renderSheet(GS_LAST.R, GS_LAST.c); });
       el.addEventListener("change", function () { ST.gs = ST.gs || {}; ST.gs[k] = el.value; save(); if (GS_LAST) renderSheet(GS_LAST.R, GS_LAST.c); });
+    });
+    $("gsForm").addEventListener("input", function (e) {
+      var el = e.target.closest("[data-km]"); if (!el) return;
+      ST.gs = ST.gs || {}; ST.gs.kotsuM = ST.gs.kotsuM || {};
+      var v = parseFloat(String(el.value).replace(/[,，\s]/g, "").replace(/[０-９]/g, function (d) { return String.fromCharCode(d.charCodeAt(0) - 65248); }));
+      var k = kmKey(el.getAttribute("data-km")); if (v > 0 && v < 20000) ST.gs.kotsuM[k] = v; else delete ST.gs.kotsuM[k];
+      save(); renderGaiyou();
     });
     $("gsForm").addEventListener("click", function (e) {
       var b = e.target.closest("[data-kind]"), r = e.target.closest("#g_kindReset"); if (!b && !r) return;
