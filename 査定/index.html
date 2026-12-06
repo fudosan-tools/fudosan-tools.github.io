@@ -118,7 +118,7 @@
   table.gaiyou tr.grp th { background: var(--sheet, #f3f1ec); color: var(--ink); font-weight: 700; text-align: left; letter-spacing: .05em; }
   /* 見た目の作り・印刷（レポートの形）は satei.css */
 </style>
-<link rel="stylesheet" href="satei.css?v=20261205f">
+<link rel="stylesheet" href="satei.css?v=20261206a">
 </head>
 <body class="sx">
 <nav class="toolnav" data-current="satei"></nav>
@@ -149,7 +149,7 @@
 <aside class="rail no-print" aria-label="項目">
   <div class="rail-in">
     <div class="rail-t">目次</div>
-    <a href="#s0"><i>00</i>物件概要</a><a href="#s1"><i>01</i>所在地・都市計画</a><a href="#s2"><i>02</i>周辺相場</a><a href="#s3"><i>03</i>調整区域・連たん</a><a href="#s4"><i>04</i>物件資料</a><a href="#s5"><i>05</i>面積</a><a href="#s6"><i>06</i>権利関係</a><a href="#s7"><i>07</i>土地形状</a><a href="#s8"><i>08</i>算出方法と注記</a>
+    <a href="#s0"><i>00</i>物件概要書</a><a href="#s1"><i>01</i>所在地・都市計画</a><a href="#s2"><i>02</i>周辺相場</a><a href="#s3"><i>03</i>調整区域・連たん</a><a href="#s4"><i>04</i>物件資料</a><a href="#s5"><i>05</i>面積</a><a href="#s6"><i>06</i>権利関係</a><a href="#s7"><i>07</i>土地形状</a><a href="#s8"><i>08</i>算出方法と注記</a>
     <button type="button" class="btn rail-print" onclick="window.print()">PDF・印刷</button>
   </div>
 </aside>
@@ -183,8 +183,36 @@
   </section>
 
   <!-- 00 物件概要（印刷すると1ページ目） -->
-  <section class="blk">
-  <h2 id="s0" data-en="PROPERTY OUTLINE"><span class="no">00</span>物件概要</h2>
+  <section class="blk" id="blk0">
+  <h2 id="s0" data-en="PROPERTY OUTLINE"><span class="no">00</span>物件概要書</h2>
+  <div class="gs-bar no-print">
+    <p class="small">マイソク（販売図面）と同じ並びの A4 1枚です。資料と公開データから自動で埋め、足りない項目は「概要書に書き足す」の欄で入力します。</p>
+    <button type="button" class="btn" id="gsPrint">物件概要書だけ印刷</button>
+  </div>
+  <div class="gs-grid">
+    <div class="gs-stage" id="gsStage"><div class="gs-sheet" id="gsSheet"><div class="gs-wait">所在地を入力するか、物件資料を読み込むと表示します。</div></div></div>
+    <form class="gs-form no-print" id="gsForm" autocomplete="off" onsubmit="return false">
+      <h3>概要書に書き足す</h3>
+      <div class="gs-fr"><label for="g_kind">物件種目</label><select id="g_kind" data-gs="kind"><option value="">自動（建物の登記の有無で判定）</option><option>売地</option><option>土地（古家あり）</option><option>中古一戸建て</option></select></div>
+      <div class="gs-fr"><label for="g_price">価格（万円）</label><input id="g_price" data-gs="price" inputmode="decimal" placeholder="例：3980"></div>
+      <div class="gs-fr"><label for="g_taiyo">取引態様</label><select id="g_taiyo" data-gs="taiyo"><option value="">未選択</option><option>売主</option><option>代理</option><option>媒介（仲介）</option></select></div>
+      <div class="gs-fr"><label for="g_road">接道状況</label><input id="g_road" data-gs="road" placeholder="例：南側 公道 幅員4.0m 間口8.5m"></div>
+      <div class="gs-fr"><label for="g_kenri">土地の権利</label><input id="g_kenri" data-gs="kenri" placeholder="例：所有権"></div>
+      <div class="gs-fr"><label for="g_madori">間取り</label><input id="g_madori" data-gs="madori" placeholder="例：4LDK"></div>
+      <div class="gs-fr"><label for="g_genkyo">現況</label><input id="g_genkyo" data-gs="genkyo" placeholder="例：空家／居住中／更地"></div>
+      <div class="gs-fr"><label for="g_hiki">引渡し</label><input id="g_hiki" data-gs="hiki" placeholder="例：相談／即時"></div>
+      <div class="gs-fr"><label for="g_setsubi">設備</label><input id="g_setsubi" data-gs="setsubi" placeholder="例：公営水道・本下水・都市ガス"></div>
+      <div class="gs-fr wide"><label for="g_bikou">備考</label><textarea id="g_bikou" data-gs="bikou" rows="3" placeholder="1行に1つ。例：建築条件なし"></textarea></div>
+      <h3>帯（会社の情報）<span>マイソクの道具と共通。この端末にだけ保存</span></h3>
+      <div class="gs-fr"><label for="o_company">会社名</label><input id="o_company" data-obi="company"></div>
+      <div class="gs-fr"><label for="o_office">所在地</label><input id="o_office" data-obi="office"></div>
+      <div class="gs-fr"><label for="o_phone">電話番号</label><input id="o_phone" data-obi="phone" inputmode="tel"></div>
+      <div class="gs-fr"><label for="o_license">免許証番号</label><input id="o_license" data-obi="license" placeholder="例：〇〇県知事(1)第00000号"></div>
+      <div class="gs-fr"><label for="o_assoc">所属団体</label><input id="o_assoc" data-obi="assoc" placeholder="例：（公社）〇〇宅地建物取引業協会会員"></div>
+      <div class="gs-fr"><label for="o_person">担当者</label><input id="o_person" data-obi="person"></div>
+    </form>
+  </div>
+  <h3 class="gs-src-h">項目ごとの出典と確認<span>概要書の各項目を、どの資料・データから取ったか</span></h3>
   <div id="gaiyou"><div class="empty">所在地を入力するか、物件資料を読み込むと表示します。</div></div>
   </section>
 
@@ -327,7 +355,7 @@
 <script src="rentan_core.js?v=20261205e"></script>
 <script src="rent_est.js?v=20261205e"></script>
 <script src="reader.js"></script>
-<script src="satei.js?v=20261205f"></script>
-<script src="satei_ui.js?v=20261205f"></script>
+<script src="satei.js?v=20261206a"></script>
+<script src="satei_ui.js?v=20261206a"></script>
 </body>
 </html>

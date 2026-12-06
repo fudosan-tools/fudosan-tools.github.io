@@ -21,7 +21,7 @@
   var PREVIEW = {};   // 資料の1ページ目の画像（保存しない）
   function save() {
     try {
-      var o = { q: ST.q, pt: ST.pt, km: ST.km, coords: ST.coords, rx: ST.rx, docs: ST.docs.map(function (d) { return Object.assign({}, d, { text: String(d.text || "").slice(0, 80000), again: (d.again || []).map(function (x) { return String(x).slice(0, 80000); }) }); }) };
+      var o = { q: ST.q, pt: ST.pt, km: ST.km, coords: ST.coords, rx: ST.rx, gs: ST.gs, docs: ST.docs.map(function (d) { return Object.assign({}, d, { text: String(d.text || "").slice(0, 80000), again: (d.again || []).map(function (x) { return String(x).slice(0, 80000); }) }); }) };
       localStorage.setItem(KEY, JSON.stringify(o));
     } catch (e) { $("fileStatus").textContent = "端末の保存容量が足りないため、読み取り結果を保存できませんでした（画面を閉じると消えます）。"; }
   }
@@ -672,7 +672,121 @@
     ST.docs = ST.docs.filter(function (x) { return x.id !== id; }); delete PREVIEW[id]; save(); renderDocs();
   });
 
-  // ---------------------------------------------------------------- 00 物件概要（マイソク・概要書の一般的な項目。印刷の1ページ目）
+  // ---------------------------------------------------------------- 00 物件概要書（マイソク＝販売図面と同じ並びの A4 1枚）
+  // 並び：物件種目・所在・価格 → 区画図と案内図 → 物件概要の表（項目｜内容｜項目｜内容）→ 備考 → 帯（取引態様・会社）
+  // 項目は表示規約の施行規則 別表3（売地）・別表5（中古住宅）の必要な表示事項を土台にした（../マイソク/調べもの_マイソク.md）
+  var OBI_KEY = "fudosan.maisoku.obi.v1";   // 帯はマイソクの道具と共通（同じ端末なら1回入れれば両方に出る）
+  function obiLoad() { try { return JSON.parse(localStorage.getItem(OBI_KEY) || "{}") || {}; } catch (e) { return {}; } }
+  function noSrc(h) { return String(h || "").replace(/<span class="src">[^<]*<\/span>/g, ""); }
+  function gsMiss(t) { return '<span class="gs-miss"><span class="scr">' + esc(t || "未確認") + '</span><span class="prt">—</span></span>'; }
+  function townOf(a) {   // 見出しは町名まで（表示規約：所在地は町または字まで）
+    return String(a || "").replace(/^(東京都|北海道|京都府|大阪府|.{2,3}?県)/, "").replace(/[0-9０-９一二三四五六七八九十]+(丁目|番地?|号|-|－).*$/, "").replace(/[0-9０-９].*$/, "").trim();
+  }
+  var GS_LAST = null;
+  function renderSheet(R, c) {
+    GS_LAST = { R: R, c: c };
+    var g = ST.gs || {}, obi = obiLoad(), chosei = isChosei();
+    var has = function (k) { return R[k] && !R[k].miss; };
+    var V = function (k, man, missTxt) { if (man != null && String(man).trim()) return esc(String(man).trim()); return has(k) ? noSrc(R[k].h) : gsMiss(missTxt); };
+    var kind = g.kind || (c.bldgs.length ? "中古一戸建て" : "売地"), house = kind !== "売地" && (c.bldgs.length > 0 || kind === "中古一戸建て");
+    var full = c.addr || "", town = townOf(full) || full;
+    var pr = parseFloat(String(g.price || "").replace(/[,，\s]/g, ""));
+    if (!(pr > 0) && has("価格")) pr = parseFloat(noSrc(R["価格"].h).replace(/[,，]/g, ""));
+    var priceH = pr > 0 ? Math.round(pr).toLocaleString("ja-JP") + "<small>万円</small>" : '<span class="gs-miss"><span class="scr">価格を入力</span><span class="prt">未定</span></span>';
+    // 表
+    var tr = function (a, b, a2, b2) { return "<tr><th>" + a + "</th>" + (a2 == null ? '<td colspan="3">' + b + "</td>" : "<td>" + b + "</td><th>" + a2 + "</th><td>" + b2 + "</td>") + "</tr>"; };
+    var land = [];
+    if (has("土地面積（登記）")) land.push("公簿 " + noSrc(R["土地面積（登記）"].h).replace(/（1筆）$/, ""));
+    if (has("土地面積（実測）")) land.push("実測 " + noSrc(R["土地面積（実測）"].h));
+    if (!land.length && has("土地面積（資料記載）")) land.push(noSrc(R["土地面積（資料記載）"].h));
+    var other = [];
+    if (chosei) other.push("市街化調整区域（建築・用途の変更には都市計画法の許可が必要。許可の内容・市の基準を確認）");
+    if (c.sv && c.sv.koudo) other.push(esc(c.sv.koudo.name));
+    if (c.sv && c.sv.chiku && c.sv.chiku.length) other.push("地区計画あり");
+    var t = tr("所在地", (full ? esc(full) : gsMiss("所在地を入力")) + (has("地番（登記）") ? '<span class="gs-sub">（地番）' + noSrc(R["地番（登記）"].h) + "</span>" : ""));
+    t += tr("交通", V("交通", null, "マイソク・重要事項説明書で確認"));
+    t += tr("土地面積", land.length ? land.join("<br>") : gsMiss("登記事項証明書で確認"), "私道負担", V("私道負担", null));
+    t += tr("地目", V("地目"), "土地の権利", V("土地の権利", g.kenri));
+    t += tr("区域区分", V("区域区分"), "用途地域", V("用途地域"));
+    t += tr("建ぺい率／容積率", V("建ぺい率／容積率"), "防火の指定", V("防火の指定"));
+    t += tr("接道状況", V("接道", g.road));
+    t += tr("その他の制限", other.length ? other.join("<br>") : gsMiss("重要事項説明書・役所で確認"));
+    if (house) {
+      t += tr("建物面積", V("建物面積"), "構造・階数", V("構造・階数"));
+      t += tr("建築年月", V("建築年月"), "間取り", V("間取り", g.madori));
+      t += tr("家屋番号", V("家屋番号"), "設備", g.setsubi ? esc(g.setsubi) : gsMiss());
+    } else t += tr("設備", g.setsubi ? esc(g.setsubi) : gsMiss());
+    t += tr("現況", V("現況", g.genkyo), "引渡し", V("引渡し", g.hiki));
+    // 備考（資料から分かった注意＋入力）
+    var notes = [];
+    if (chosei) notes.push("市街化調整区域内の物件です。再建築・建替え・用途の変更は、許可の内容と市の基準によります（03 調整区域・連たん）。");
+    if (c.shp && c.shp.ok && c.shp.registered && Math.abs(c.shp.diff) >= 0.01) notes.push("公簿面積と実測面積が異なります（差 " + (c.shp.diff >= 0 ? "+" : "") + n2(c.shp.diff) + "㎡）。取引の面積（公簿か実測か）を確認してください。");
+    if (c.sum && c.sum.shi) notes.push("私道負担があります（" + m2t(c.sum.shi) + "・持分換算 " + n2(c.sum.shiShare) + "㎡）。");
+    String(g.bikou || "").split(/\n/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x) { notes.push(esc(x)); });
+    // 図
+    var plan = c.shp && c.shp.ok ? shapeSvg(c.shp) : '<div class="gs-ph">区画図<span>地積測量図を読み込むか、07 土地形状に座標を入れると作図します</span></div>';
+    var planCap = c.shp && c.shp.ok ? "地積測量図の座標から作図（" + esc(c.shp.from) + "）。辺の数字は辺長（m）・縮尺任意" : "";
+    var taiyo = g.taiyo || "";
+    var d = new Date(), ds = d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日";
+    var h = '<header class="gs-head"><div class="gs-hl"><div class="gs-kind"><b>' + esc(kind) + "</b><span>物件概要書</span></div>" +
+      '<div class="gs-name">' + (town ? esc(town) : gsMiss("所在地を入力")) + "</div>" +
+      '<div class="gs-lead">' + [land.length ? "土地 " + noSrc(land[land.length - 1]).replace(/^(公簿|実測) /, "").replace(/（\d+筆）/, "") : "", house && has("建物面積") ? "建物 " + noSrc(R["建物面積"].h).replace(/（\d+棟）/, "") : "", chosei ? "市街化調整区域" : has("用途地域") ? noSrc(R["用途地域"].h) : ""].filter(Boolean).join("　｜　") + "</div></div>" +
+      '<div class="gs-price"><div class="k">価格</div><div class="v">' + priceH + "</div></div></header>" +
+      '<div class="gs-figs"><figure><figcaption>区画図</figcaption><div class="gs-box gs-plan">' + plan + '</div><p class="gs-cap">' + planCap + "</p></figure>" +
+      '<figure><figcaption>案内図</figcaption><div class="gs-box gs-map" id="gsMap"></div><p class="gs-cap">● が対象地（所在地の検索・地図で指定した地点）</p></figure></div>' +
+      '<table class="gs-t"><colgroup><col class="a"><col><col class="a"><col></colgroup><tbody>' + t + "</tbody></table>" +
+      '<div class="gs-notes"><div class="t">備考</div>' + (notes.length ? notes.map(function (x) { return "<p>・" + x + "</p>"; }).join("") : '<p class="gs-miss"><span class="scr">特記事項は「概要書に書き足す」の備考に入力</span><span class="prt"></span></p>') + "</div>" +
+      '<footer class="gs-obi"><div class="taiyo"><span>取引態様</span><b>' + (taiyo ? esc(taiyo.replace("（仲介）", "")) : gsMiss("未選択")) + "</b>" + (taiyo === "媒介（仲介）" ? "<i>（仲介）</i>" : "") + "</div>" +
+      '<div class="co"><div class="cn">' + (obi.company ? esc(obi.company) : gsMiss("会社名（「概要書に書き足す」で入力）")) + '</div><div class="cs">' + esc([obi.office, obi.license, obi.assoc].filter(Boolean).join("　")) + "</div></div>" +
+      '<div class="tel">' + (obi.phone ? '<div class="tn">TEL ' + esc(obi.phone) + "</div>" : "") + (obi.person ? '<div class="cs">担当 ' + esc(obi.person) + "</div>" : "") + "</div></footer>" +
+      '<div class="gs-foot"><span>作成日 ' + ds + "</span><span>出典：" + (c.nDocs ? "読み込んだ資料 " + c.nDocs + "件（登記事項証明書・地積測量図など）、" : "") + "都市計画データ（国土数値情報）、地理院タイル</span><span>図面・記載と現況が異なる場合は現況を優先します。</span></div>";
+    $("gsSheet").innerHTML = h;
+    drawGsMap(); fitSheet(); gsHints(R);
+  }
+  function drawGsMap() {
+    var box = $("gsMap"); if (!box) return;
+    if (!ST.pt) { box.innerHTML = '<div class="gs-ph">案内図<span>所在地を入力すると表示します</span></div>'; return; }
+    var w = box.clientWidth, h = box.clientHeight, z = 16; if (!w || !h) return;
+    var s = Math.pow(2, z), rad = ST.pt.lat * Math.PI / 180, px = (ST.pt.lng + 180) / 360 * s * 256, py = (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * s * 256;
+    var x0 = Math.floor((px - w / 2) / 256), x1 = Math.floor((px + w / 2) / 256), y0 = Math.floor((py - h / 2) / 256), y1 = Math.floor((py + h / 2) / 256), o = "";
+    for (var tx = x0; tx <= x1; tx++) for (var ty = y0; ty <= y1; ty++) o += '<img class="tile" alt="" src="https://cyberjapandata.gsi.go.jp/xyz/std/' + z + "/" + tx + "/" + ty + '.png" style="left:' + Math.round(tx * 256 - px + w / 2) + "px;top:" + Math.round(ty * 256 - py + h / 2) + 'px">';
+    box.innerHTML = o + '<span class="pin" style="left:' + w / 2 + "px;top:" + h / 2 + 'px"></span><span class="attr">地理院タイル（国土地理院）</span>';
+  }
+  function fitSheet() {   // 画面では A4 の紙を枠の幅に縮めて見せる（印刷は原寸）
+    var st = $("gsStage"), sh = $("gsSheet"); if (!st || !sh) return;
+    var k = st.classList.contains("zoom") ? 1 : Math.min(1, st.clientWidth / sh.offsetWidth);
+    st.classList.toggle("small", k < 0.75);
+    sh.style.transform = k < 1 ? "scale(" + k + ")" : ""; sh.style.margin = k < 1 ? "0" : "0 auto"; st.style.height = Math.ceil(sh.offsetHeight * k) + "px";
+  }
+  function gsHints(R) {   // 資料から読めた値は、入力欄のうすい字で見せる（入力すると概要書ではそちらを優先）
+    var map = { kenri: "土地の権利", road: "接道", madori: "間取り", genkyo: "現況", hiki: "引渡し", price: "価格" };
+    Object.keys(map).forEach(function (k) { var el = document.querySelector('[data-gs="' + k + '"]'); if (!el) return; var r = R[map[k]];
+      if (r && !r.miss) el.placeholder = "資料：" + noSrc(r.h).replace(/<[^>]+>/g, ""); });
+  }
+  (function bindGs() {
+    var obi = obiLoad();
+    Array.prototype.forEach.call(document.querySelectorAll("[data-gs]"), function (el) {
+      var k = el.getAttribute("data-gs"); el.value = (ST.gs || {})[k] || "";
+      el.addEventListener("input", function () { ST.gs = ST.gs || {}; ST.gs[k] = el.value; save(); if (GS_LAST) renderSheet(GS_LAST.R, GS_LAST.c); });
+      el.addEventListener("change", function () { if (k === "kind" && GS_LAST) renderSheet(GS_LAST.R, GS_LAST.c); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-obi]"), function (el) {
+      var k = el.getAttribute("data-obi"); el.value = obi[k] || "";
+      el.addEventListener("input", function () { var o = obiLoad(); o[k] = el.value; try { localStorage.setItem(OBI_KEY, JSON.stringify(o)); } catch (e) {} if (GS_LAST) renderSheet(GS_LAST.R, GS_LAST.c); });
+    });
+    window.addEventListener("resize", function () { fitSheet(); });
+    // スマホなど縮んで見えるときは、タップで原寸（横にずらして読む）⇔ 全体
+    $("gsStage").addEventListener("click", function (e) { var st = $("gsStage"); if (!st.classList.contains("small") && !st.classList.contains("zoom")) return; st.classList.toggle("zoom"); st.scrollLeft = 0; fitSheet(); });
+    var pb = $("gsPrint");
+    if (pb) pb.addEventListener("click", function () {
+      var t0 = document.title, a = GS_LAST && GS_LAST.c.addr;
+      document.body.setAttribute("data-print", "gs"); document.title = a ? "【物件概要書】" + a : "物件概要書";
+      var done = function () { document.body.removeAttribute("data-print"); document.title = t0; window.removeEventListener("afterprint", done); };
+      window.addEventListener("afterprint", done); window.print(); setTimeout(done, 1500);
+    });
+  })();
+
+  // ---------------------------------------------------------------- 00 の下：項目ごとの出典と確認（概要書の元のデータ）
   function renderGaiyou() {
     var docs = parcelDocs(), has = docs.length > 0, m = has ? X.merge(docs) : {}, ps = has ? parcels() : [];
     var sum = T.summary(ps), lands = ps.filter(function (p) { return p.kind === "land"; }), hon = lands.filter(function (p) { return p.role === "本地"; }), bldgs = ps.filter(function (p) { return p.kind === "bldg"; });
@@ -725,6 +839,8 @@
     var nMiss = rows.filter(function (r) { return r.v && r.v.miss; }).length;
     h += '<p class="muted small">' + (has ? "読み込んだ資料 " + docs.length + "件と" : "物件資料は未読込です。") + "所在地の都市計画データから作成しています。" + (nMiss ? "「未入力」「資料不十分」の項目（" + nMiss + "件）は、かっこ内の資料を読み込むか、原本・現地で確認してください。" : "") + "</p>";
     $("gaiyou").innerHTML = h;
+    var R = {}; rows.forEach(function (r) { if (!r.grp) R[r.k] = r.v; });
+    renderSheet(R, { hon: hon, lands: lands, bldgs: bldgs, sum: sum, sv: sv, y: y, shp: shp, nDocs: docs.length, addr: ST.pt ? ST.pt.label : first("address") ? first("address").value : "" });
     var d = new Date(), ds = d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日";
     $("printHead").textContent = "作成日 " + ds + (ST.pt ? "　所在地 " + ST.pt.label : "");
     // PDF の題名（印刷で保存するときのファイル名）：β版は「【調査資料】住所」（SHUさん 2026-12-05）

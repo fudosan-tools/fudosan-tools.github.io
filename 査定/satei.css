@@ -435,6 +435,91 @@ html:not([data-theme="light"]) .sx #rmap .leaflet-tile-pane { filter: invert(1) 
 /* ---- 印刷のときだけの部品（画面では出さない） ---- */
 .rep-mast, .print-head { display: none; }
 
+/* ================================================================ 00 物件概要書（マイソクと同じ並びの A4 1枚。紙なので明るさの切りかえにかかわらず白地） */
+.gs-bar { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin: 0 0 12px; }
+.gs-bar p { margin: 0; color: var(--muted); }
+.gs-bar .btn { flex: none; }
+.gs-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.gs-stage { position: relative; overflow: hidden; border: 1px solid var(--rule); border-radius: 6px; background: var(--track); min-height: 120px; }
+.gs-sheet {
+  --g-ink: #161616; --g-ink2: #4a4a4a; --g-rule: #b9b9b9; --g-acc: #0f172a; --g-em: #0b7d64; --g-head: #f2f3f5;
+  width: 194mm; height: 280mm; background: #fff; color: var(--g-ink); transform-origin: 0 0;
+  padding: 7mm 7mm 5mm; display: grid; grid-template-rows: auto 78mm auto minmax(0, 1fr) auto auto; gap: 3mm;
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; font-size: 8.6pt; line-height: 1.45; overflow: hidden;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box;
+}
+.gs-stage.small, .gs-stage.zoom { cursor: zoom-in; }
+.gs-stage.zoom { overflow: auto; cursor: zoom-out; -webkit-overflow-scrolling: touch; }
+.gs-stage.small::after { content: "タップで原寸表示"; position: absolute; right: 8px; bottom: 8px; font-size: 11.5px; font-weight: 600; color: #fff; background: rgba(15,23,42,.78); border-radius: 4px; padding: 3px 8px; pointer-events: none; }
+.gs-stage.zoom::after { content: "タップで全体表示"; position: absolute; left: 8px; top: 8px; font-size: 11.5px; font-weight: 600; color: #fff; background: rgba(15,23,42,.78); border-radius: 4px; padding: 3px 8px; pointer-events: none; }
+.gs-wait { grid-row: 1 / -1; display: flex; align-items: center; justify-content: center; color: #8a8f98; font-size: 12pt; }
+.gs-miss .scr { color: #b0452b; font-size: .92em; }
+.gs-miss .prt { display: none; }
+.gs-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6mm; align-items: end; border-bottom: .7mm solid var(--g-acc); padding-bottom: 2.5mm; }
+.gs-kind { display: flex; gap: 3mm; align-items: center; font-size: 8pt; color: var(--g-ink2); letter-spacing: .12em; }
+.gs-kind b { background: var(--g-acc); color: #fff; font-size: 9pt; letter-spacing: .08em; padding: .6mm 2.4mm; }
+.gs-name { font-weight: 700; font-size: 21pt; line-height: 1.25; margin-top: 1.5mm; letter-spacing: .01em; }
+.gs-lead { font-size: 9pt; color: var(--g-ink2); margin-top: 1mm; }
+.gs-price { text-align: right; min-width: 56mm; }
+.gs-price .k { font-size: 8pt; color: var(--g-ink2); }
+.gs-price .v { font-size: 28pt; font-weight: 700; line-height: 1.1; color: var(--g-acc); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.gs-price .v small { font-size: 12pt; margin-left: 1mm; font-weight: 600; }
+.gs-price .gs-miss .scr { font-size: 11pt; font-weight: 600; }
+.gs-figs { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; min-height: 0; }
+.gs-figs figure { margin: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
+.gs-figs figcaption { font-size: 7.6pt; font-weight: 700; color: var(--g-ink); border-left: 1mm solid var(--g-em); padding-left: 1.5mm; margin-bottom: 1mm; }
+.gs-box { position: relative; border: .25mm solid var(--g-rule); overflow: hidden; background: #fff; min-height: 0; }
+.gs-plan svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sx .gs-plan .shape-svg { background: #fff; border: 0; border-radius: 0; max-width: none; margin: 0; }
+.sx .gs-plan .shape-svg polygon { fill: #eef6f3; stroke: #0b7d64; }
+.sx .gs-plan .shape-svg text { fill: #33404f; }
+.sx .gs-plan .shape-svg circle { fill: #0b7d64; }
+.gs-map .tile { position: absolute; width: 256px; height: 256px; max-width: none; }
+.gs-map .pin { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2.5px solid #c0392b; border-radius: 50%; background: rgba(255,255,255,.5); box-shadow: 0 0 0 1px #fff; }
+.gs-map .attr { position: absolute; right: 0; bottom: 0; background: rgba(255,255,255,.88); font-size: 6pt; padding: 0 1mm; color: #333; }
+.gs-cap { margin: .8mm 0 0; font-size: 6.6pt; color: var(--g-ink2); min-height: 1em; }
+.gs-ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1mm; color: #9a9ea6; font-size: 10pt; background: #fafbfc; text-align: center; padding: 0 6mm; }
+.gs-ph span { font-size: 7pt; }
+table.gs-t { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 1em; margin: 0; border: 0; }
+table.gs-t col.a { width: 28mm; }
+.gs-sheet table.gs-t th, .gs-sheet table.gs-t td { border: .25mm solid var(--g-rule); padding: 1mm 1.8mm; text-align: left; vertical-align: top; line-height: 1.42; color: var(--g-ink); font-size: 8.4pt; background: #fff; white-space: normal; letter-spacing: 0; }
+.gs-sheet table.gs-t th { background: var(--g-head); color: var(--g-ink2); font-weight: 400; font-size: 7.8pt; }
+.gs-sheet table.gs-t td { font-weight: 500; }
+.gs-sub { display: block; font-size: .9em; color: var(--g-ink2); font-weight: 400; }
+.gs-notes { border: .25mm solid var(--g-rule); padding: 1.5mm 2.2mm; overflow: hidden; min-height: 0; font-size: 8.2pt; }
+.gs-notes .t { font-size: 7.8pt; font-weight: 700; color: var(--g-ink); margin-bottom: .6mm; }
+.gs-notes p { margin: .4mm 0 0; }
+.gs-obi { display: grid; grid-template-columns: 27mm minmax(0, 1fr) auto; border-top: .8mm solid var(--g-acc); border-bottom: .25mm solid var(--g-rule); min-height: 19mm; }
+.gs-obi .taiyo { border-right: .25mm solid var(--g-rule); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1mm; text-align: center; }
+.gs-obi .taiyo span { font-size: 7pt; color: var(--g-ink2); }
+.gs-obi .taiyo b { font-size: 14pt; color: var(--g-acc); line-height: 1.2; }
+.gs-obi .taiyo b .gs-miss .scr { font-size: 8pt; font-weight: 600; }
+.gs-obi .taiyo i { font-style: normal; font-size: 7pt; }
+.gs-obi .co { padding: 1.5mm 3mm; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.gs-obi .cn { font-size: 12.5pt; font-weight: 700; }
+.gs-obi .cs { font-size: 7.2pt; color: var(--g-ink2); }
+.gs-obi .tel { padding: 1.5mm 2mm; display: flex; flex-direction: column; justify-content: center; text-align: right; }
+.gs-obi .tn { font-size: 14pt; font-weight: 700; }
+.gs-foot { font-size: 6.4pt; color: var(--g-ink2); display: flex; flex-wrap: wrap; gap: 0 4mm; }
+.gs-form { border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); padding: 12px 14px; }
+.sx .gs-form h3 { margin: 0 0 8px; font-size: 14px; }
+.sx .gs-form h3 + .gs-fr { margin-top: 0; }
+.sx .gs-form h3:not(:first-child) { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.gs-form h3 span { display: block; font-size: 11.5px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+.gs-fr { display: grid; grid-template-columns: 6.4em minmax(0, 1fr); gap: 8px; align-items: center; margin: 6px 0; }
+.gs-fr.wide { align-items: start; }
+.gs-fr label { font-size: 12.5px; color: var(--muted); }
+.gs-fr input, .gs-fr select, .gs-fr textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--rule-strong); border-radius: 5px; background: var(--paper); color: var(--ink); min-width: 0; }
+.gs-fr textarea { resize: vertical; }
+.sx h3.gs-src-h { margin-top: 22px; }
+.sx h3.gs-src-h span { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 8px; }
+@media (max-width: 1100px) { .gs-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .gs-bar { flex-direction: column; align-items: stretch; }
+  .gs-stage { border-radius: 4px; }
+  .sx h3.gs-src-h span { display: block; margin: 2px 0 0; }
+}
+
 /* ================================================================ 印刷：A4 の調査レポート */
 @page {
   size: A4; margin: 18mm 15mm 16mm;
@@ -659,4 +744,25 @@ html:not([data-theme="light"]) .sx #rmap .leaflet-tile-pane { filter: invert(1) 
   .sx .target .t-cov { padding-top: 1.6mm !important; }
   .sx .gaiyou-cols table.gaiyou { margin-bottom: 2.6mm !important; }
   .sx .gaiyou-cols table.gaiyou th, .sx .gaiyou-cols table.gaiyou td { padding-top: .9mm !important; padding-bottom: .9mm !important; }
+}
+
+/* ================================================================ 印刷：物件概要書（マイソクと同じ A4 1枚。調査資料の2ページ目／「物件概要書だけ印刷」） */
+@page gs { size: A4; margin: 8mm; @top-left { content: none; border: 0; } @top-right { content: none; border: 0; } @bottom-left { content: none; } @bottom-right { content: none; } }
+@media print {
+  .sx #blk0 h2#s0 { display: none; }
+  .sx .gs-grid { display: block; }
+  .sx .gs-stage { page: gs; border: 0; border-radius: 0; background: none; height: auto !important; overflow: visible; min-height: 0; break-before: page; break-after: page; }
+  .sx .gs-sheet { transform: none !important; margin: 0 !important; }
+  .sx .gs-stage::after { display: none !important; content: none !important; }
+  .sx .gs-miss .scr { display: none; }
+  .sx .gs-miss .prt { display: inline; }
+  .sx .gs-ph span, .sx .gs-obi .cn .gs-miss .prt { display: none; }
+  .sx .gs-sheet table.gs-t th, .sx .gs-sheet table.gs-t td { padding: 1mm 1.8mm !important; font-size: 8.4pt !important; border: .25mm solid #b9b9b9 !important; }
+  .sx .gs-sheet table.gs-t th { font-size: 7.8pt !important; background: #f2f3f5 !important; color: #4a4a4a; }
+  .sx .gs-sheet table.gs-t { border: 0 !important; }
+  .sx h3.gs-src-h { margin-top: 0; }
+  .sx h2#s1 { break-before: auto; margin-top: 8mm; }
+  /* 「物件概要書だけ印刷」：概要書の1枚のほかは出さない */
+  body[data-print="gs"] .page > *:not(#blk0), body[data-print="gs"] #blk0 > *:not(.gs-grid), body[data-print="gs"] .rep-mast { display: none !important; }
+  body[data-print="gs"] .sx .gs-stage, body[data-print="gs"] .gs-stage { break-before: auto; break-after: auto; }
 }
