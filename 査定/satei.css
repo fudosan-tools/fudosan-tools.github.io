@@ -766,3 +766,57 @@ table.gs-t col.a { width: 28mm; }
   body[data-print="gs"] .page > *:not(#blk0), body[data-print="gs"] #blk0 > *:not(.gs-grid), body[data-print="gs"] .rep-mast { display: none !important; }
   body[data-print="gs"] .sx .gs-stage, body[data-print="gs"] .gs-stage { break-before: auto; break-after: auto; }
 }
+
+/* ================================================================ 印刷：ページ数をへらす（2026-12-06 SHUさん「ページ数が多すぎ。各項目なるべく1ページに」）
+   01〜03 は1ページずつ。04〜08（資料の読み込み・面積・権利・形状・注記）は新しいページにせず続けて流す */
+.print-note { display: none; }
+@media print {
+  .print-note { display: block; }
+  .sx .gs-src-h, .sx #gaiyou { display: none !important; }      /* 出典の表は画面だけ（概要書の下の出典と 04・05 で分かる） */
+  .kotsu-more { display: none !important; }                     /* バス停は近い3つだけ */
+  .sx h2#s5, .sx h2#s6, .sx h2#s7, .sx h2#s8 { break-before: auto !important; margin-top: 6mm; }
+  /* 表と文を詰める */
+  .sx h2 { margin: 0 0 2.5mm; padding: 0 0 1.5mm; font-size: 12pt; }
+  .sx h3, .sx h3.rent-h { margin: 2.8mm 0 1.2mm; font-size: 8.8pt; }
+  .sx th, .sx td { padding: .7mm 1.6mm .7mm 0 !important; line-height: 1.35; }
+  .sx td:first-child, .sx th:first-child { padding-left: 1.2mm !important; }
+  .sx table th, .sx table td { font-size: 7.5pt !important; }
+  .sx table th { font-size: 6.6pt !important; }
+  .sx table td .s, .sx table th .s, .sx table td .src, .sx table td .tot, .sx table td span.s { font-size: 6pt !important; line-height: 1.25; }
+  .sx table.checks td.mk { font-size: 9pt !important; }
+  .sx .small, .sx .muted.small, .sx .src-line, .sx p.small { font-size: 6.3pt; line-height: 1.42; margin: .8mm 0; }
+  .sx .notes li { font-size: 6.3pt; margin: .3mm 0; line-height: 1.4; }
+  .sx .chosei-flag, .sx .bus-box, .sx .note { font-size: 7pt !important; padding: 1.2mm 2.5mm !important; margin: 1.4mm 0 !important; }
+  .sx .figure .v { font-size: 12pt; }
+  .sx .figures .figure { padding-top: 1.4mm; padding-bottom: 1.4mm; }
+}
+@media print {
+  /* 03：地図を低くして中心を合わせ、注意書きは2段 */
+  .sx #rmap { height: 58mm !important; }
+  .sx #rmap .leaflet-map-pane { left: calc((100% - var(--rmapw, 100%)) / 2); top: calc((100% - var(--rmaph, 100%)) / 2); }
+  .sx #rentanLegend { font-size: 6pt; gap: .5mm 3mm; margin: 1mm 0; }
+  .sx #rentanNotes ul { columns: 2; column-gap: 5mm; margin: 0; padding-left: 3.5mm; }
+  .sx #rentanNotes li { font-size: 6pt; line-height: 1.35; break-inside: avoid; }
+  .sx #rentanNotes p.small { font-size: 6pt; }
+  .sx #rentanVerdict .verdict { padding: 1.6mm 3mm; }
+  .sx #rentanVerdict .verdict .lv { font-size: 13pt; }
+  .sx table.checks td, .sx table.checks th { font-size: 7pt !important; padding-top: .5mm !important; padding-bottom: .5mm !important; }
+  .sx table.checks td .s { font-size: 5.8pt !important; }
+  /* 02：相場の表の行を低く */
+  .sx table.souba td, .sx table.souba th { padding-top: .5mm !important; padding-bottom: .5mm !important; }
+  .sx table.souba .mbar { margin: .5mm 0 1.1mm auto; }
+  /* 07：土地の形の図は小さめ */
+  .sx .shape-wrap { grid-template-columns: 62mm minmax(0, 1fr) !important; gap: 5mm; }
+  .sx .shape-wrap .shape-svg { max-width: 62mm; }
+}
+.print-block { display: none; }
+@media print {
+  .sx #rentanNotes .rhist { display: none; }
+  .print-block { display: block; margin: 0 0 3mm; }
+  .print-block:empty { display: none; }
+  .sx .print-block h3 { margin-top: 0; }
+}
+@media print {
+  /* 市街化区域などで 03 に中身が無いときは、新しいページにせず 02 の後に続ける */
+  .sx .blk:has(#rentanBody[hidden]) h2#s3 { break-before: auto !important; margin-top: 6mm; }
+}

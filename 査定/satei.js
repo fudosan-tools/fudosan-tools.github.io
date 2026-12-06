@@ -256,7 +256,7 @@
         });
         h += "</td></tr>";
       });
-      h += "</tbody></table></div>" + (K.stops.length > SHOW ? "</details>" : "");
+      h += "</tbody></table></div>" + (K.stops.length > SHOW ? "</details>" + '<p class="print-note small">ほかのバス停 ' + (K.stops.length - SHOW) + "か所は、画面の「ほかのバス停を表示」で確認できます。</p>" : "");
       h += '<p class="note caution small">バスの<b>本数</b>は、国の公開データ（2022年）に入っていません。多くのバス会社は時刻表を公開データにしていないため、バス停名のリンク（時刻表の検索）か各社の時刻表で、平日朝の本数を確認してください。</p>';
     }
     h += '<p class="muted small">徒歩＝地理院の道路の線でたどった道のりを80m＝1分として計算（1分未満は切り上げ。不動産の表示に関する公正競争規約施行規則 第9条）。駅は駅のホームの線まで、バス停は停留所の地点まで。' +
@@ -510,12 +510,15 @@
       "<li>共同住宅は1棟＝1として数えます（地図の建物1つ＝1）。</li>" +
       "<li>②のつながりは建物どうしの距離で見ています。基準は敷地どうしの距離なので、実際はこれより多くつながることがあります（少なめの目安）。</li>" +
       "<li>分断は、鉄道（トンネルを除く）・河川の水涯線・高速道路（地図データで判別できたもの）で見ています。幅の広い道路や崖などは地図で確認してください。</li></ul>" +
-      (RX.R.generic ? "" : '<h3>線引き・既存宅地・建替えの関係（横浜市）</h3><div class="tablewrap"><table class="left"><thead><tr><th>時点</th><th>何が起きたか</th><th>査定での意味</th></tr></thead><tbody>' +
+      (RX.R.generic ? "" : '<div class="rhist"><h3>線引き・既存宅地・建替えの関係（横浜市）</h3><div class="tablewrap"><table class="left"><thead><tr><th>時点</th><th>何が起きたか</th><th>査定での意味</th></tr></thead><tbody>' +
       "<tr><td>昭和45年6月10日</td><td>横浜市の最初の線引き（市街化区域と市街化調整区域を分けた日）</td><td>これより前から宅地・建物があった土地は、提案基準26号（線引き前宅地）の対象。これより前に建てた建物は、6号（建替え）の対象</td></tr>" +
       "<tr><td>平成12年7月1日</td><td>26号の敷地の広さの基準時</td><td>この日にあった敷地をそのまま使うときは、125㎡未満でもよい</td></tr>" +
       "<tr><td>平成13年5月18日</td><td>改正都市計画法の施行。既存宅地の制度（旧法43条1項6号：線引き前からの宅地は許可なしで建てられた）が廃止</td><td>確認を受けた土地は26号の対象（1項2号）。廃止後5年間（平成18年5月17日まで）は、確認を受けた土地での自分の住宅などは許可なしで建てられた（経過措置）。いまは許可（26号など）が必要</td></tr>" +
       "<tr><td>令和7年4月1日</td><td>いまの連たんの基準・提案基準の施行</td><td>連たんは①か②のどちらか。1敷地＝1・40が下限</td></tr>" +
-      "</tbody></table></div><p class=\"small\">「但書（ただしがき）」は建築基準法43条のただし書き（いまの43条2項2号）のことで、道路に2m接していない敷地に建てる許可の話です。調整区域の線引き・既存宅地とは別の制度です（<a href=\"../接道/index.html\">接道の特例</a>で見られます）。</p>");
+      "</tbody></table></div><p class=\"small\">「但書（ただしがき）」は建築基準法43条のただし書き（いまの43条2項2号）のことで、道路に2m接していない敷地に建てる許可の話です。調整区域の線引き・既存宅地とは別の制度です（<a href=\"../接道/index.html\">接道の特例</a>で見られます）。</p></div>");
+    // 印刷では、物件ごとに変わらない参考の表（線引きの歴史）を最後の「08 算出方法と注記」に回す（03 を1ページに収めるため）
+    var hist = $("rentanNotes").querySelector(".rhist"), hp = $("rentanHistPrint");
+    if (hp) hp.innerHTML = hist ? hist.innerHTML.replace("<h3>", '<h3>参考：').replace("（横浜市）</h3>", "（横浜市・03 の判定の背景）</h3>") : "";
   }
 
   // ---- 連たんの地図
@@ -523,6 +526,9 @@
   function rentanMap() {
     if (!rmap) {
       rmap = L.map("rmap", { scrollWheelZoom: false, preferCanvas: true });
+      // 印刷では地図の枠が画面より小さくなるので、画面の大きさのまま枠のまん中に置く（査定地点が中央に来るように）
+      var rmapVars = function () { var z = rmap.getSize(); if (z.x > 0) { document.documentElement.style.setProperty("--rmapw", z.x + "px"); document.documentElement.style.setProperty("--rmaph", z.y + "px"); } };
+      rmap.on("resize load viewreset", rmapVars); setTimeout(rmapVars, 80);
       L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 18, attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>' }).addTo(rmap);
       rmap.on("click", function (ev) {
         if (!ADDING) return;
