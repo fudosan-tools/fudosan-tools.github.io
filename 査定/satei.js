@@ -689,12 +689,29 @@
     return String(a || "").replace(/^(東京都|北海道|京都府|大阪府|.{2,3}?県)/, "").replace(/[0-9０-９一二三四五六七八九十]+(丁目|番地?|号|-|－).*$/, "").replace(/[0-9０-９].*$/, "").trim();
   }
   var GS_LAST = null;
+  var GS_KIND_LABEL = { "売地": "土地のみ", "中古一戸建て": "建物あり", "土地（古家あり）": "土地（古家あり）" };
+  function gsKind(c) { var k = (ST.gs || {}).kind; return GS_KIND_LABEL[k] ? k : (c && c.bldgs && c.bldgs.length ? "中古一戸建て" : "売地"); }
+  function feeYen(pr) {   // 宅建業法の報酬の上限（売買・税込）。pr は万円
+    if (!(pr > 0)) return 0; var y = pr * 10000, base = y <= 2e6 ? y * 0.05 : y <= 4e6 ? y * 0.04 + 2e4 : y * 0.03 + 6e4;
+    return Math.floor(base * 1.1);
+  }
+  function feeFormula(pr) { return pr > 0 && pr <= 200 ? "5%×消費税" : pr > 0 && pr <= 400 ? "（4%＋2万円）×消費税" : "（3%＋6万円）×消費税"; }
+  function feeText(g, pr) {   // 帯に出す手数料の文（未選択なら空）
+    var f = g.fee || "";
+    if (f === "正規") { var y = feeYen(pr); return feeFormula(pr) + (y ? "<br>" + y.toLocaleString("ja-JP") + "円（税込）" : ""); }
+    if (f === "33万円") return "33万円（税込）";
+    if (f === "分かれ" || f === "片手") return f;
+    if (f === "なし") return "なし";
+    if (f === "自由") return esc(String(g.feeTxt || "").trim());
+    return "";
+  }
   function renderSheet(R, c) {
     GS_LAST = { R: R, c: c };
     var g = ST.gs || {}, obi = obiLoad(), chosei = isChosei();
     var has = function (k) { return R[k] && !R[k].miss; };
     var V = function (k, man, missTxt) { if (man != null && String(man).trim()) return esc(String(man).trim()); return has(k) ? noSrc(R[k].h) : gsMiss(missTxt); };
-    var kind = g.kind || (c.bldgs.length ? "中古一戸建て" : "売地"), house = kind !== "売地" && (c.bldgs.length > 0 || kind === "中古一戸建て");
+    var kind = gsKind(c), house = kind === "中古一戸建て", kofu = kind === "土地（古家あり）";
+    var bArea = function () { return V("建物面積", g.bArea); };
     var full = c.addr || "", town = townOf(full) || full;
     var pr = parseFloat(String(g.price || "").replace(/[,，\s]/g, ""));
     if (!(pr > 0) && has("価格")) pr = parseFloat(noSrc(R["価格"].h).replace(/[,，]/g, ""));
@@ -717,37 +734,57 @@
     t += tr("建ぺい率／容積率", V("建ぺい率／容積率"), "防火の指定", V("防火の指定"));
     t += tr("接道状況", V("接道", g.road));
     t += tr("その他の制限", other.length ? other.join("<br>") : gsMiss("重要事項説明書・役所で確認"));
+    var opt = function (v) { return v != null && String(v).trim() ? esc(String(v).trim()) : ""; };
     if (house) {
-      t += tr("建物面積", V("建物面積"), "構造・階数", V("構造・階数"));
-      t += tr("建築年月", V("建築年月"), "間取り", V("間取り", g.madori));
-      t += tr("家屋番号", V("家屋番号"), "設備", g.setsubi ? esc(g.setsubi) : gsMiss());
-    } else t += tr("設備", g.setsubi ? esc(g.setsubi) : gsMiss());
-    t += tr("現況", V("現況", g.genkyo), "引渡し", V("引渡し", g.hiki));
+      t += tr("建物面積", bArea(), "構造・階数", V("構造・階数", g.kozo));
+      t += tr("建築年月", V("建築年月", g.chiku), "間取り", V("間取り", g.madori));
+      t += tr("駐車場", opt(g.parking) || gsMiss(), "設備", g.setsubi ? esc(g.setsubi) : gsMiss());
+      if (has("家屋番号")) t += tr("家屋番号", V("家屋番号"));
+    } else {
+      if (kofu) {   // 売地に古家があるときは、その旨と引渡しの条件を書く
+        var kd = [has("建物面積") || opt(g.bArea) ? "建物面積 " + bArea() : "", has("構造・階数") || opt(g.kozo) ? V("構造・階数", g.kozo) : "", has("建築年月") || opt(g.chiku) ? "築 " + V("建築年月", g.chiku) : ""].filter(Boolean);
+        t += tr("古家", "あり・" + esc(g.kofu || "現況渡し") + (kd.length ? '<span class="gs-sub">' + kd.join("・") + "</span>" : ""));
+      }
+      t += tr("設備", g.setsubi ? esc(g.setsubi) : gsMiss());
+    }
+    t += tr("現況", kofu && !opt(g.genkyo) && !has("現況") ? "古家あり" : V("現況", g.genkyo), "引渡し", V("引渡し", g.hiki));
     // 備考（資料から分かった注意＋入力）
     var notes = [];
     if (chosei) notes.push("市街化調整区域内の物件です。再建築・建替え・用途の変更は、許可の内容と市の基準によります（03 調整区域・連たん）。");
     if (c.shp && c.shp.ok && c.shp.registered && Math.abs(c.shp.diff) >= 0.01) notes.push("公簿面積と実測面積が異なります（差 " + (c.shp.diff >= 0 ? "+" : "") + n2(c.shp.diff) + "㎡）。取引の面積（公簿か実測か）を確認してください。");
+    if (kofu) notes.push(g.kofu && g.kofu.indexOf("更地") === 0 ? "古家は売主様の負担で解体し、更地でお引渡しします。" : g.kofu === "相談" ? "古家の解体・お引渡しの条件はご相談に応じます。" : "古家があります。現況のままのお引渡しです（解体費用は買主様の負担）。");
     if (c.sum && c.sum.shi) notes.push("私道負担があります（" + m2t(c.sum.shi) + "・持分換算 " + n2(c.sum.shiShare) + "㎡）。");
     String(g.bikou || "").split(/\n/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x) { notes.push(esc(x)); });
     // 図
     var plan = c.shp && c.shp.ok ? shapeSvg(c.shp) : '<div class="gs-ph">区画図<span>地積測量図を読み込むか、07 土地形状に座標を入れると作図します</span></div>';
     var planCap = c.shp && c.shp.ok ? "地積測量図の座標から作図（" + esc(c.shp.from) + "）。辺の数字は辺長（m）・縮尺任意" : "";
-    var taiyo = g.taiyo || "";
+    var taiyo = g.taiyo || "", fee = feeText(g, pr);
     var d = new Date(), ds = d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日";
-    var h = '<header class="gs-head"><div class="gs-hl"><div class="gs-kind"><b>' + esc(kind) + "</b><span>物件概要書</span></div>" +
+    var h = '<header class="gs-head"><div class="gs-hl"><div class="gs-kind"><b>' + (kofu ? "売地" : esc(kind)) + "</b>" + (kofu ? "<em>古家あり</em>" : "") + "<span>物件概要書</span></div>" +
       '<div class="gs-name">' + (town ? esc(town) : gsMiss("所在地を入力")) + "</div>" +
-      '<div class="gs-lead">' + [land.length ? "土地 " + noSrc(land[land.length - 1]).replace(/^(公簿|実測) /, "").replace(/（\d+筆）/, "") : "", house && has("建物面積") ? "建物 " + noSrc(R["建物面積"].h).replace(/（\d+棟）/, "") : "", chosei ? "市街化調整区域" : has("用途地域") ? noSrc(R["用途地域"].h) : ""].filter(Boolean).join("　｜　") + "</div></div>" +
+      '<div class="gs-lead">' + [land.length ? "土地 " + noSrc(land[land.length - 1]).replace(/^(公簿|実測) /, "").replace(/（\d+筆）/, "") : "", house && (opt(g.bArea) || has("建物面積")) ? "建物 " + (opt(g.bArea) || noSrc(R["建物面積"].h)).replace(/（[^）]*）/g, "") : "", kofu ? "古家あり" : "", chosei ? "市街化調整区域" : has("用途地域") ? noSrc(R["用途地域"].h) : ""].filter(Boolean).join("　｜　") + "</div></div>" +
       '<div class="gs-price"><div class="k">価格</div><div class="v">' + priceH + "</div></div></header>" +
       '<div class="gs-figs"><figure><figcaption>区画図</figcaption><div class="gs-box gs-plan">' + plan + '</div><p class="gs-cap">' + planCap + "</p></figure>" +
       '<figure><figcaption>案内図</figcaption><div class="gs-box gs-map" id="gsMap"></div><p class="gs-cap">● が対象地（所在地の検索・地図で指定した地点）</p></figure></div>' +
       '<table class="gs-t"><colgroup><col class="a"><col><col class="a"><col></colgroup><tbody>' + t + "</tbody></table>" +
       '<div class="gs-notes"><div class="t">備考</div>' + (notes.length ? notes.map(function (x) { return "<p>・" + x + "</p>"; }).join("") : '<p class="gs-miss"><span class="scr">特記事項は「概要書に書き足す」の備考に入力</span><span class="prt"></span></p>') + "</div>" +
-      '<footer class="gs-obi"><div class="taiyo"><span>取引態様</span><b>' + (taiyo ? esc(taiyo.replace("（仲介）", "")) : gsMiss("未選択")) + "</b>" + (taiyo === "媒介（仲介）" ? "<i>（仲介）</i>" : "") + "</div>" +
-      '<div class="co"><div class="cn">' + (obi.company ? esc(obi.company) : gsMiss("会社名（「概要書に書き足す」で入力）")) + '</div><div class="cs">' + esc([obi.office, obi.license, obi.assoc].filter(Boolean).join("　")) + "</div></div>" +
+      '<footer class="gs-obi"><div class="taiyo"><span>取引態様</span><b>' + (taiyo ? esc(taiyo.replace("（仲介）", "")) : gsMiss("未選択")) + "</b>" + (taiyo === "媒介（仲介）" ? "<i>（仲介）</i>" : "") + (fee ? '<div class="fee"><span>手数料</span>' + fee + "</div>" : '<div class="fee gs-miss"><span class="scr">手数料 未選択</span><span class="prt"></span></div>') + "</div>" +
+      '<div class="co"><div class="cn">' + (obi.company ? esc(obi.company) : gsMiss("業者名（「概要書に書き足す」で入力）")) + '</div><div class="cs">' + esc([obi.office, obi.license, obi.assoc].filter(Boolean).join("　")) + "</div></div>" +
       '<div class="tel">' + (obi.phone ? '<div class="tn">TEL ' + esc(obi.phone) + "</div>" : "") + (obi.person ? '<div class="cs">担当 ' + esc(obi.person) + "</div>" : "") + "</div></footer>" +
       '<div class="gs-foot"><span>作成日 ' + ds + "</span><span>出典：" + (c.nDocs ? "読み込んだ資料 " + c.nDocs + "件（登記事項証明書・地積測量図など）、" : "") + "都市計画データ（国土数値情報）、地理院タイル</span><span>図面・記載と現況が異なる場合は現況を優先します。</span></div>";
     $("gsSheet").innerHTML = h;
-    drawGsMap(); fitSheet(); gsHints(R);
+    drawGsMap(); fitSheet(); gsHints(R); gsFormSync(c, pr);
+  }
+  function gsFormSync(c, pr) {   // 入力欄の出し分け（種目のボタン・建物の欄・手数料の自由入力と計算）
+    var g = ST.gs || {}, kind = gsKind(c), auto = !GS_KIND_LABEL[g.kind];
+    Array.prototype.forEach.call(document.querySelectorAll("#g_kindSeg button"), function (b) { var on = b.getAttribute("data-kind") === kind; b.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false"); b.setAttribute("role", "radio"); });
+    var au = $("g_kindAuto");
+    if (au) au.innerHTML = auto ? "いまは自動：" + (c && c.bldgs && c.bldgs.length ? "建物の登記があるので「建物あり」" : "建物の登記が無いので「土地のみ」") + "。ボタンで変えられます。" : '手で選んだ種目です。<button type="button" class="btn link" id="g_kindReset">自動に戻す</button>';
+    var bb = $("g_bldBox"); if (bb) bb.hidden = kind === "売地";
+    var kr = $("g_kofuRow"); if (kr) kr.hidden = kind !== "土地（古家あり）";
+    var bh = $("g_bldH"); if (bh) bh.innerHTML = kind === "土地（古家あり）" ? "古家<span>わかる範囲で。概要書の「古家」の行に出ます</span>" : "建物<span>登記事項証明書を読み込むと自動で入ります（入れた値を優先）</span>";
+    var ff = $("g_feeFree"); if (ff) ff.hidden = g.fee !== "自由";
+    var fc = $("g_feeCalc"); if (fc) { var y = feeYen(pr); fc.textContent = g.fee === "正規" ? (y ? "上限の計算：" + feeFormula(pr) + " ＝ " + y.toLocaleString("ja-JP") + "円（税込）" : "価格を入れると金額も出します。") : g.fee === "33万円" ? "800万円以下の物件の特例（報酬の上限30万円＋消費税）に合わせた書き方です。" : ""; fc.hidden = !fc.textContent; }
   }
   function drawGsMap() {
     var box = $("gsMap"); if (!box) return;
@@ -765,7 +802,7 @@
     sh.style.transform = k < 1 ? "scale(" + k + ")" : ""; sh.style.margin = k < 1 ? "0" : "0 auto"; st.style.height = Math.ceil(sh.offsetHeight * k) + "px";
   }
   function gsHints(R) {   // 資料から読めた値は、入力欄のうすい字で見せる（入力すると概要書ではそちらを優先）
-    var map = { kenri: "土地の権利", road: "接道", madori: "間取り", genkyo: "現況", hiki: "引渡し", price: "価格" };
+    var map = { kenri: "土地の権利", road: "接道", madori: "間取り", genkyo: "現況", hiki: "引渡し", price: "価格", bArea: "建物面積", kozo: "構造・階数", chiku: "建築年月" };
     Object.keys(map).forEach(function (k) { var el = document.querySelector('[data-gs="' + k + '"]'); if (!el) return; var r = R[map[k]];
       if (r && !r.miss) el.placeholder = "資料：" + noSrc(r.h).replace(/<[^>]+>/g, ""); });
   }
@@ -774,8 +811,14 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-gs]"), function (el) {
       var k = el.getAttribute("data-gs"); el.value = (ST.gs || {})[k] || "";
       el.addEventListener("input", function () { ST.gs = ST.gs || {}; ST.gs[k] = el.value; save(); if (GS_LAST) renderSheet(GS_LAST.R, GS_LAST.c); });
-      el.addEventListener("change", function () { if (k === "kind" && GS_LAST) renderSheet(GS_LAST.R, GS_LAST.c); });
+      el.addEventListener("change", function () { ST.gs = ST.gs || {}; ST.gs[k] = el.value; save(); if (GS_LAST) renderSheet(GS_LAST.R, GS_LAST.c); });
     });
+    $("gsForm").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-kind]"), r = e.target.closest("#g_kindReset"); if (!b && !r) return;
+      ST.gs = ST.gs || {}; ST.gs.kind = b ? b.getAttribute("data-kind") : ""; save();
+      if (GS_LAST) renderSheet(GS_LAST.R, GS_LAST.c); else gsFormSync(null, 0);
+    });
+    gsFormSync(null, 0);
     Array.prototype.forEach.call(document.querySelectorAll("[data-obi]"), function (el) {
       var k = el.getAttribute("data-obi"); el.value = obi[k] || "";
       el.addEventListener("input", function () { var o = obiLoad(); o[k] = el.value; try { localStorage.setItem(OBI_KEY, JSON.stringify(o)); } catch (e) {} if (GS_LAST) renderSheet(GS_LAST.R, GS_LAST.c); });
