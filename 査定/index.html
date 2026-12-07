@@ -11,7 +11,7 @@
 <meta name="color-scheme" content="dark light">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("fudosanSatei.theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script>
 <title>査定β版</title>
-<link rel="stylesheet" href="../共通/common.css?v=031a77d8">
+<link rel="stylesheet" href="../共通/common.css?v=20261207a">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap">
@@ -28,9 +28,9 @@
   .msg { font-size: 13px; color: var(--ink-2); margin: 8px 0 0; min-height: 1.6em; }
   .msg.err { color: var(--alert); }
   .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 16px; }
-  @media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } }
+  @media screen and (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } }
   #map { height: 420px; border: 1px solid var(--rule-strong); background: var(--sheet); }
-  @media (max-width: 640px) { #map { height: 320px; } }
+  @media screen and (max-width: 640px) { #map { height: 320px; } }
   .leaflet-container { font-family: var(--font); }
   .kv th { width: 9.5em; text-align: left; font-size: 13px; color: var(--ink-2); font-weight: 400; background: none; vertical-align: top; }
   .kv td { text-align: left; }
@@ -38,7 +38,7 @@
   .place { font-family: var(--font-head); font-size: 20px; margin: 0 0 2px; line-height: 1.4; }
   .sub { font-size: 12.5px; color: var(--muted); margin: 0 0 10px; }
   #rmap { height: 520px; border: 1px solid var(--rule-strong); background: var(--sheet); margin-top: 6px; }
-  @media (max-width: 640px) { #rmap { height: 380px; } }
+  @media screen and (max-width: 640px) { #rmap { height: 380px; } }
   .verdict { border: 2px solid var(--rule-strong); padding: 12px 16px; margin: 8px 0 4px; display: flex; gap: 16px; align-items: center; }
   .verdict .lv { font-size: 26px; font-weight: 700; white-space: nowrap; }
   .verdict.hi { border-color: #2f6b3a; } .verdict.hi .lv { color: #2f6b3a; }
@@ -69,13 +69,13 @@
   h3.rent-h { margin: 18px 0 6px; font-size: 15px; } h3.rent-h span { display: block; font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 2px; }
   table.souba.rent th .s { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
   table.souba.rent .nw, table.souba.rent td .s, table.souba.rent th:not(:first-child) { white-space: nowrap; }
-  @media (max-width: 520px) { table.souba.rent { font-size: 12px; } table.souba.rent th, table.souba.rent td { padding-left: 2px; padding-right: 2px; } table.souba.rent td .s, table.souba.rent th .s { font-size: 10.5px; } }
+  @media screen and (max-width: 520px) { table.souba.rent { font-size: 12px; } table.souba.rent th, table.souba.rent td { padding-left: 2px; padding-right: 2px; } table.souba.rent td .s, table.souba.rent th .s { font-size: 10.5px; } }
   .bus-box { border-left: 4px solid #2f5d8a; background: #eef3f8; padding: 10px 12px; margin: 10px 0; }
   .bus-box table.souba.rent { background: #fff; }
-  @media (max-width: 520px) { .bus-box { padding: 8px 4px 8px 6px; border-left-width: 3px; } .bus-box table.souba.rent { font-size: 11.5px; } .bus-box table.souba.rent td .s, .bus-box table.souba.rent th .s { font-size: 10px; } }
+  @media screen and (max-width: 520px) { .bus-box { padding: 8px 4px 8px 6px; border-left-width: 3px; } .bus-box table.souba.rent { font-size: 11.5px; } .bus-box table.souba.rent td .s, .bus-box table.souba.rent th .s { font-size: 10px; } }
   table.souba.rent tr.sum td { font-weight: 700; border-top: 1px solid var(--rule-strong); }
   table.souba .nw, table.souba td b { white-space: nowrap; }
-  @media (max-width: 520px) { table.souba { font-size: 13px; } table.souba th, table.souba td { padding-left: 4px; padding-right: 4px; } table.souba td .s { font-size: 11px; } }
+  @media screen and (max-width: 520px) { table.souba { font-size: 13px; } table.souba th, table.souba td { padding-left: 4px; padding-right: 4px; } table.souba td .s { font-size: 11px; } }
   .left td, .left th { text-align: left; }
   table.kotsu th, table.kotsu td { text-align: left; vertical-align: top; }
   table.kotsu td.num, table.kotsu th.num { text-align: right; white-space: nowrap; width: 8em; }
@@ -84,7 +84,7 @@
   table.kotsu a { color: inherit; }
   table.kotsu .go + .go { margin-top: 6px; padding-top: 6px; border-top: 1px dotted var(--rule); }
   table.kotsu .tot { color: var(--muted); font-size: 13px; }
-  @media (max-width: 520px) {
+  @media screen and (max-width: 520px) {
     table.kotsu thead { display: none; }
     table.kotsu, table.kotsu tbody, table.kotsu tr, table.kotsu td { display: block; width: auto !important; }
     table.kotsu tr { border-bottom: 1px solid var(--rule); padding: 8px 0; }
@@ -105,7 +105,7 @@
   .drive [hidden] { display: none; }
   textarea.coords { width: 100%; min-height: 110px; font: 13px/1.5 ui-monospace, Menlo, monospace; box-sizing: border-box; }
   .shape-wrap { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 20px; align-items: start; }
-  @media (max-width: 760px) { .shape-wrap { grid-template-columns: minmax(0, 1fr); } }
+  @media screen and (max-width: 760px) { .shape-wrap { grid-template-columns: minmax(0, 1fr); } }
   .shape-svg { width: 100%; height: auto; border: 1px solid var(--rule); background: #fff; }
   .flag { display: inline-block; font-size: 11.5px; border: 1px solid var(--caution); color: var(--caution); padding: 0 5px; margin: 1px 4px 1px 0; border-radius: 2px; }
   .flag.red { border-color: var(--alert); color: var(--alert); }
@@ -118,7 +118,7 @@
   table.gaiyou tr.grp th { background: var(--sheet, #f3f1ec); color: var(--ink); font-weight: 700; text-align: left; letter-spacing: .05em; }
   /* 見た目の作り・印刷（レポートの形）は satei.css */
 </style>
-<link rel="stylesheet" href="satei.css?v=20261206e">
+<link rel="stylesheet" href="satei.css?v=20261207a">
 </head>
 <body class="sx">
 <nav class="toolnav" data-current="satei"></nav>
@@ -365,8 +365,8 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="../共通/tools.js?v=031a77d8"></script>
-<script src="../共通/common.js?v=031a77d8"></script>
+<script src="../共通/tools.js?v=dbcb70aa"></script>
+<script src="../共通/common.js?v=dbcb70aa"></script>
 <script src="../共通/hosei_data.js"></script>
 <script src="../相場マップ試作/web/souba_calc.js"></script>
 <script src="../共通/katachi.js"></script>
@@ -382,7 +382,7 @@
 <script src="rentan_core.js?v=20261205e"></script>
 <script src="rent_est.js?v=20261205e"></script>
 <script src="reader.js"></script>
-<script src="satei.js?v=20261206e"></script>
-<script src="satei_ui.js?v=20261206e"></script>
+<script src="satei.js?v=20261207a"></script>
+<script src="satei_ui.js?v=20261207a"></script>
 </body>
 </html>

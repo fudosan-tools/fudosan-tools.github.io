@@ -77,7 +77,7 @@ html:has(body.sx) { background: #0d1014; color-scheme: dark; }
 /* ---- ヘッダー：題名・検索・明るさの切りかえ ---- */
 .sx-hero { border-bottom: 1px solid var(--rule); background: var(--sheet); }
 .sx-hero .in { max-width: 1440px; margin: 0 auto; padding: 16px 24px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 32px; align-items: center; }
-@media (max-width: 960px) { .sx-hero .in { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; padding: 12px 14px; } .sx-hero .sx-search { grid-column: 1 / -1; grid-row: 2; } }
+@media screen and (max-width: 960px) { .sx-hero .in { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; padding: 12px 14px; } .sx-hero .sx-search { grid-column: 1 / -1; grid-row: 2; } }
 .sx-top { display: flex; align-items: center; gap: 12px; }
 .sx-hero .logo { display: flex; color: var(--accent); }
 .sx-hero .logo rect { stroke: var(--rule-strong); stroke-opacity: 1; }
@@ -97,7 +97,7 @@ html:has(body.sx) { background: #0d1014; color-scheme: dark; }
 .sx-search .btn.primary { display: inline-flex; align-items: center; gap: 8px; border-radius: 6px; padding: 0 16px; height: 40px; font-size: 14px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; background: var(--accent); border: 0; color: var(--accent-ink); box-shadow: none; }
 .sx-search .btn.primary:hover { filter: brightness(1.08); }
 .sx-search .kbd { font-family: var(--num); font-size: 10.5px; font-weight: 500; padding: 0 5px; border: 1px solid currentColor; border-radius: 4px; opacity: .55; }
-@media (max-width: 640px) { .sx-search .kbd { display: none; } .sx-search .btn.primary { height: 38px; padding: 0 12px; } }
+@media screen and (max-width: 640px) { .sx-search .kbd { display: none; } .sx-search .btn.primary { height: 38px; padding: 0 12px; } }
 .sx-search .msg { color: var(--muted); font-size: 12.5px; margin: 6px 2px 0; min-height: 1.5em; }
 .sx-search .msg.err { color: var(--alert); }
 .theme-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; font: inherit; font-size: 12.5px; font-weight: 500; color: var(--ink-2); background: transparent; border: 1px solid var(--rule-strong); border-radius: 6px; cursor: pointer; white-space: nowrap; }
@@ -120,7 +120,7 @@ html[data-theme="light"] .theme-btn .ic-sun { display: block; } html[data-theme=
 .rail a.on i { color: var(--accent); }
 .rail-print { margin: 16px 0 0 14px; height: 34px; font-size: 13px; font-weight: 600; border-radius: 6px; background: transparent !important; color: var(--ink) !important; border: 1px solid var(--rule-strong) !important; }
 .rail-print:hover { border-color: var(--muted) !important; }
-@media (max-width: 1080px) {
+@media screen and (max-width: 1080px) {
   .sx-shell { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 14px; }
   .rail { position: sticky; top: 44px; z-index: 900; margin: 0 -14px; background: var(--sheet); border-bottom: 1px solid var(--rule); }
   .rail-in { position: static; margin: 0; flex-direction: row; overflow-x: auto; padding: 0 8px; gap: 0; scrollbar-width: none; border-left: 0; }
@@ -133,8 +133,8 @@ html[data-theme="light"] .theme-btn .ic-sun { display: block; } html[data-theme=
 /* ---- 主要指標（数字のカード） ---- */
 .sum-t { font-size: 13px; font-weight: 700; color: var(--muted); margin: 0 0 8px; letter-spacing: .03em; }
 .summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; box-shadow: var(--shadow); overflow: hidden; }
-@media (max-width: 1240px) { .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .summary .kpi:last-child:nth-child(odd) { grid-column: span 2; } }
+@media screen and (max-width: 1240px) { .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media screen and (max-width: 640px) { .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } .summary .kpi:last-child:nth-child(odd) { grid-column: span 2; } }
 .kpi { position: relative; padding: 14px 16px 14px; min-width: 0; display: flex; flex-direction: column; gap: 6px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); margin: 0 -1px -1px 0; }
 .kpi .k { font-size: 12.5px; font-weight: 500; color: var(--muted); line-height: 1.4; }
 .kpi .v { font-size: 18px; font-weight: 700; line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 3px; min-height: 36px; }
@@ -148,7 +148,7 @@ html[data-theme="light"] .theme-btn .ic-sun { display: block; } html[data-theme=
 .kpi.warn .v::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--caution-dot); margin-right: 7px; align-self: center; }
 .kpi.lv-hi .v { color: var(--ok); } .kpi.lv-mid .v { color: var(--caution); } .kpi.lv-lo .v { color: var(--alert); }
 .kpi.lv-hi .v, .kpi.lv-mid .v, .kpi.lv-lo .v { font-size: 28px; }
-@media (max-width: 640px) { .kpi { padding: 12px; } .kpi .v .num { font-size: 25px; } .kpi .v { font-size: 16px; min-height: 30px; } .kpi.warn .v { font-size: 15px; } .kpi.lv-hi .v, .kpi.lv-mid .v, .kpi.lv-lo .v { font-size: 24px; } }
+@media screen and (max-width: 640px) { .kpi { padding: 12px; } .kpi .v .num { font-size: 25px; } .kpi .v { font-size: 16px; min-height: 30px; } .kpi.warn .v { font-size: 15px; } .kpi.lv-hi .v, .kpi.lv-mid .v, .kpi.lv-lo .v { font-size: 24px; } }
 /* 計器（色は強調色1つと灰色だけ。光らせない） */
 .gz { display: grid; gap: 4px; }
 .gz > div { display: flex; align-items: center; gap: 8px; }
@@ -200,14 +200,14 @@ html[data-theme="light"] .theme-btn .ic-sun { display: block; } html[data-theme=
 .rc-v { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 4px; margin: 2px 0 8px; }
 .rc-v .num { font-size: 32px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; color: var(--ink); white-space: nowrap; } .rc-v small { font-size: 13px; color: var(--muted); }
 .rc-v .rc-to { margin-left: 8px; font-size: 13.5px; font-weight: 700; color: var(--ink-2); }
-@media (max-width: 640px) { .rc-v .num { font-size: 28px; } .rc-v .rc-to { flex-basis: 100%; margin: 0; } }
+@media screen and (max-width: 640px) { .rc-v .num { font-size: 28px; } .rc-v .rc-to { flex-basis: 100%; margin: 0; } }
 
 /* ---- 地図と右の分析の欄 ---- */
 .deck { position: relative; margin: 0 0 6px; }
 .deck-grid { position: relative; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 12px; margin-top: 12px; }
-@media (max-width: 960px) { .deck-grid { grid-template-columns: minmax(0, 1fr); } }
+@media screen and (max-width: 960px) { .deck-grid { grid-template-columns: minmax(0, 1fr); } }
 .deck-map { position: relative; min-height: 460px; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; background: var(--sub); }
-@media (max-width: 960px) { .deck-map { min-height: 300px; } }
+@media screen and (max-width: 960px) { .deck-map { min-height: 300px; } }
 .sx .deck-map #map { position: absolute; inset: 0; height: auto; border: 0; border-radius: 0; background: var(--sub); }
 html:not([data-theme="light"]) .deck-map .leaflet-tile-pane { filter: invert(1) hue-rotate(185deg) brightness(.86) contrast(.9) saturate(.3); }
 .deck-map .leaflet-control-zoom { border: 1px solid var(--rule-strong) !important; border-radius: 6px; overflow: hidden; box-shadow: none !important; margin: 0 12px 36px 0 !important; }
@@ -226,7 +226,7 @@ html:not([data-theme="light"]) .deck-map .leaflet-tile-pane { filter: invert(1) 
 .lg-pin { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--sheet); }
 .lg-ring { width: 14px; height: 9px; border: 1.5px solid var(--accent); border-radius: 50%; background: var(--accent-weak); }
 .lg-100 { width: 14px; height: 9px; border: 1.2px dashed var(--ink-2); border-radius: 50%; }
-@media (max-width: 640px) { .map-legend { font-size: 10.5px; left: 8px; right: 52px; bottom: 8px; } .map-card { left: 8px; top: 8px; } }
+@media screen and (max-width: 640px) { .map-legend { font-size: 10.5px; left: 8px; right: 52px; bottom: 8px; } .map-card { left: 8px; top: 8px; } }
 .sx-ring { stroke: var(--accent); fill: var(--accent); fill-opacity: .07; }
 .sx-ring100 { stroke: var(--ink-2); }
 .sx-pin { pointer-events: none; }
@@ -273,14 +273,14 @@ body.scanning .deck-map::after { opacity: 1; animation: sxLoad 1.2s ease-in-out 
 
 /* ---- 章（白い紙／暗い面のカード） ---- */
 .sx .blk { position: relative; background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; box-shadow: var(--shadow); padding: 24px 28px 28px; margin: 16px 0 0; }
-@media (max-width: 640px) { .sx .blk { padding: 18px 14px 20px; margin-top: 12px; border-radius: 6px; } }
+@media screen and (max-width: 640px) { .sx .blk { padding: 18px 14px 20px; margin-top: 12px; border-radius: 6px; } }
 .sx h2 { display: flex; align-items: baseline; gap: 10px; font-family: var(--font); font-size: 19px; font-weight: 700; letter-spacing: .02em; color: var(--ink); margin: 0 0 18px; padding: 0 0 12px; border-bottom: 1px solid var(--rule); scroll-margin-top: 64px; }
 .sx h2::before, .sx h2::after { content: none; }
 .sx h2 .no { font-family: var(--num); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; color: var(--muted); background: none; border: 0; padding: 0; line-height: 1; }
 .sx h3, .sx h3.rent-h { font-size: 15px; font-weight: 700; color: var(--ink); margin: 28px 0 10px; display: block; }
 .sx h3::before { content: none; }
 .sx h3.rent-h span { display: block; margin: 2px 0 0; font-size: 12.5px; font-weight: 400; color: var(--muted); }
-@media (max-width: 640px) { .sx h2 { font-size: 17px; } .sx h3, .sx h3.rent-h { font-size: 14.5px; margin-top: 22px; } }
+@media screen and (max-width: 640px) { .sx h2 { font-size: 17px; } .sx h3, .sx h3.rent-h { font-size: 14.5px; margin-top: 22px; } }
 
 /* ---- 表（行の線だけ・数字は右そろえ） ---- */
 .sx table { font-size: 14px; background: transparent; color: var(--ink); }
@@ -311,7 +311,7 @@ body.scanning .deck-map::after { opacity: 1; animation: sxLoad 1.2s ease-in-out 
 .sx table.gaiyou tr:last-child th, .sx table.gaiyou tr:last-child td { border-bottom: 0; }
 .sx table.gaiyou td.miss { color: var(--muted); font-weight: 400; font-size: 13px; }
 .sx table.gaiyou td.miss::before { content: "未確認"; display: inline-block; font-size: 11px; font-weight: 700; color: var(--caution); background: var(--caution-weak); border-radius: 4px; padding: 0 6px; margin: 0 8px 1px 0; line-height: 1.7; }
-@media (max-width: 640px) { .sx table.gaiyou tbody th { width: 7.2em; white-space: normal; font-size: 12.5px; } .sx table.gaiyou td { font-size: 13.5px; } }
+@media screen and (max-width: 640px) { .sx table.gaiyou tbody th { width: 7.2em; white-space: normal; font-size: 12.5px; } .sx table.gaiyou td { font-size: 13.5px; } }
 
 /* ---- 注意・判定など ---- */
 .sx .place { font-size: 17px; font-weight: 700; color: var(--ink); }
@@ -334,7 +334,7 @@ body.scanning .deck-map::after { opacity: 1; animation: sxLoad 1.2s ease-in-out 
 .sx .verdict .lv { font-size: 30px; line-height: 1.2; }
 .sx .verdict.hi .lv { color: var(--ok); } .sx .verdict.mid .lv { color: var(--caution); } .sx .verdict.lo .lv { color: var(--alert); }
 .sx .verdict .k { color: var(--muted); }
-@media (max-width: 640px) { .sx .verdict { flex-direction: column; align-items: stretch; gap: 10px; padding: 14px; } }
+@media screen and (max-width: 640px) { .sx .verdict { flex-direction: column; align-items: stretch; gap: 10px; padding: 14px; } }
 .sx .figures { border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); }
 .sx .figure { padding: 14px 16px; border-color: var(--rule); }
 .sx .figure .k { font-size: 12.5px; color: var(--muted); }
@@ -377,7 +377,7 @@ html:not([data-theme="light"]) .sx #rmap .leaflet-tile-pane { filter: invert(1) 
 .kotsu-more .tablewrap { margin-top: 4px; }
 
 /* ---- スマホ：横に長い表を「1行＝1枚」に組みかえる（見切れ・縦に細長い列をなくす） ---- */
-@media (max-width: 640px) {
+@media screen and (max-width: 640px) {
   .sx .tablewrap:has(table.stk) { overflow: visible; border: 0; background: transparent; border-radius: 0; }
   .sx table.stk, .sx table.stk tbody, .sx table.stk tr, .sx table.stk td { display: block; width: auto !important; }
   .sx table.stk thead { display: none; }
@@ -550,8 +550,8 @@ table.gs-t col.a { width: 28mm; }
 .gs-unchk .scr { font-size: .8em; margin-left: 4px; }
 .sx h3.gs-src-h { margin-top: 22px; }
 .sx h3.gs-src-h span { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 8px; }
-@media (max-width: 1100px) { .gs-grid { grid-template-columns: 1fr; } }
-@media (max-width: 640px) {
+@media screen and (max-width: 1100px) { .gs-grid { grid-template-columns: 1fr; } }
+@media screen and (max-width: 640px) {
   .gs-bar { flex-direction: column; align-items: stretch; }
   .gs-stage { border-radius: 4px; }
   .sx h3.gs-src-h span { display: block; margin: 2px 0 0; }
@@ -762,10 +762,10 @@ table.gs-t col.a { width: 28mm; }
   .sx .leaflet-control-attribution a { color: var(--ink-2); }
 }
 .rc-v { flex-wrap: wrap; } .rc-v .num { white-space: nowrap; }
-@media (max-width: 640px) { .rc-v .num { font-size: 34px; } .rc-v .rc-to { margin-left: 0; flex-basis: 100%; } }
+@media screen and (max-width: 640px) { .rc-v .num { font-size: 34px; } .rc-v .rc-to { margin-left: 0; flex-basis: 100%; } }
 @media print { .chip i, .chip.on i, .chip.warn i, .live::before { box-shadow: none !important; } .chip i { width: 1.6mm; height: 1.6mm; } }
-@media (max-width: 640px) { .seg10 i { width: 8px; } .gz em { width: 2.6em; } }
-@media (max-width: 640px) { .rbar .ax { font-size: 10px; gap: 3px; letter-spacing: -.02em; } }
+@media screen and (max-width: 640px) { .seg10 i { width: 8px; } .gz em { width: 2.6em; } }
+@media screen and (max-width: 640px) { .rbar .ax { font-size: 10px; gap: 3px; letter-spacing: -.02em; } }
 
 /* 5代目：印刷では、折りたたんだ一覧（ほかのバス停）も開いて出す。明るさの切りかえボタンは出さない */
 @media print {
@@ -856,4 +856,22 @@ table.gs-t col.a { width: 28mm; }
 @media print {
   /* 市街化区域などで 03 に中身が無いときは、新しいページにせず 02 の後に続ける */
   .sx .blk:has(#rentanBody[hidden]) h2#s3 { break-before: auto !important; margin-top: 6mm; }
+}
+
+/* ================================================================ 印刷：iPhone・Safari でも崩さない（2026-12-07 SHUさん「1枚に収まっていない・切れている」）
+   - 幅で切りかわるスマホ用の決まりは「画面だけ」にした（iPhone の印刷は紙の幅が 640px より狭いあつかいで、表がカードになっていた）
+   - Safari は紙ごとの余白（@page gs）を使えないので、概要書の紙を余白 18/15mm の中に収まる大きさにする */
+@media print {
+  html.no-npage .sx .gs-sheet { zoom: .915; }
+  /* 表紙の地図は画面の大きさで描いてあり、紙からはみ出た分で Chrome が全体を縮めていた（画面の幅で印刷の大きさが変わる）。
+     はみ出しを外に伝えないようにして、章の縮め方はここで決める（パソコンの広い画面から印刷したときと同じ大きさ） */
+  .sx .deck-map { contain: strict; height: 62mm; }
+  .sx .page > .blk:not(#blk0) { zoom: .86; }
+}
+/* Safari（iPhone・Mac）の印刷は、紙の幅が Chrome の3分の2ほど（450px 前後）のあつかいで、同じ文字でも縦に長くなり章が2枚に分かれる。
+   紙の幅が 600px より狭いときだけ、01 からあとの章を少し縮めて Chrome と同じ枚数に収める（概要書の紙は縮めない） */
+@media print and (max-width: 600px) {
+  .sx .page > .blk:not(#blk0) { zoom: .84; }
+  .sx #rmap { height: 46mm !important; }   /* 03 がいちばん長いので、連たんの地図を少し低く */
+  .sx .gs-sheet { zoom: .92; }   /* iPhone は紙の上下に日付・URL が入る分だけ低い。概要書が2枚目にはみ出して白紙が出ないように */
 }

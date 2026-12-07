@@ -65,6 +65,9 @@
   new MutationObserver(function () { clearTimeout(timer); timer = setTimeout(run, 60); }).observe(document.querySelector("main") || document.body, { childList: true, subtree: true });
   run();
 
+  // 印刷：紙ごとに余白を変えるしくみ（@page の名前）が無いブラウザ（iPhone・Mac の Safari）では、
+  // 物件概要書の紙がふつうの余白に入りきらず白紙が1枚ふえるので、少し縮めて1枚に収める
+  try { if (!(window.CSS && CSS.supports && CSS.supports("page", "gs"))) document.documentElement.classList.add("no-npage"); } catch (e) {}
   // 印刷：折りたたんだ一覧を開く（終わったら元にもどす）
   var opened = [];
   window.addEventListener("beforeprint", function () { opened = []; document.querySelectorAll("details:not([open])").forEach(function (d) { d.open = true; opened.push(d); }); });
