@@ -685,12 +685,26 @@
       } catch (e) { bad.push(files[i].name + "（" + (e && e.message || e) + "）"); }
     }
     st.textContent = done + "件を読み込みました。" + (bad.length ? "読み込めなかった資料：" + bad.join("、") : "読み取り結果は必ず原本と照合してください。");
+    // 所在地がまだ空なら、資料に書いてある所在を入れておく（地番のことがあるので、調べるのは「調査する」を押したとき）
+    var qi = $("q");
+    if (done && qi && !qi.value.trim() && !ST.pt) {
+      var hit = null; ST.docs.forEach(function (d) { var f = d.fields || {}, a = typeof f.address === "string" && f.address ? f.address : typeof f.tokiShozai === "string" && f.tokiShozai ? f.tokiShozai + (typeof f.chiban === "string" && f.chiban && f.tokiShozai.indexOf(f.chiban) < 0 ? f.chiban : "") : ""; if (!hit && a) hit = a; });
+      if (hit) { qi.value = hit; msg("資料の所在「" + hit + "」を入れました。住居表示と違うときは直してから「調査する」を押してください。"); }
+    }
   }
   $("file").addEventListener("change", function () { var f = Array.prototype.slice.call(this.files); this.value = ""; if (f.length) readFiles(f); });
   var drop = $("drop");
   ["dragenter", "dragover"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("on"); }); });
   ["dragleave", "drop"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("on"); }); });
   drop.addEventListener("drop", function (e) { var f = Array.prototype.slice.call(e.dataTransfer.files || []); if (f.length) readFiles(f); });
+  // 上の入力欄（所在地＋物件資料）にファイルを落としても読み込む
+  var sbox = $("searchBox");
+  if (sbox) {
+    var hasFiles = function (e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0; };
+    ["dragenter", "dragover"].forEach(function (ev) { sbox.addEventListener(ev, function (e) { if (!hasFiles(e)) return; e.preventDefault(); sbox.classList.add("drop"); }); });
+    sbox.addEventListener("dragleave", function (e) { if (!sbox.contains(e.relatedTarget)) sbox.classList.remove("drop"); });
+    sbox.addEventListener("drop", function (e) { if (!hasFiles(e)) return; e.preventDefault(); sbox.classList.remove("drop"); var f = Array.prototype.slice.call(e.dataTransfer.files || []); if (f.length) readFiles(f); });
+  }
 
   function docSummary(d) {
     var f = d.fields || {}, bits = [];
@@ -707,7 +721,7 @@
     return bits.join("／") || '<span class="muted">読み取れた項目がありません（画像が粗い・文字のない図面など）</span>';
   }
   function renderDocs() {
-    if ($("docCountTop")) $("docCountTop").textContent = ST.docs.length;   // 検索欄の下の入れ口にも件数を出す
+    if ($("docCountTop")) { $("docCountTop").textContent = ST.docs.length; $("docLinkTop").classList.toggle("zero", !ST.docs.length); }   // 上の入力欄にも件数を出す
     if (!ST.docs.length) { $("docs").innerHTML = '<div class="empty">まだ資料がありません。</div>'; renderAll(); return; }
     var h = '<div class="tablewrap"><table class="doclist left"><thead><tr><th>資料</th><th>種類（変更可）</th><th>読み取った主な項目</th><th></th></tr></thead><tbody>';
     ST.docs.forEach(function (d) {
