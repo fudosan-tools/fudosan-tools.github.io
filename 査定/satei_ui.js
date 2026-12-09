@@ -98,10 +98,11 @@
     var d = document.createElement("div"); d.id = "printGuide"; d.className = "print-guide no-print"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "印刷の方法");
     d.innerHTML = '<div class="pg-in"><p class="pg-t">印刷画面が開きませんでした</p><p class="pg-why">' + why + '</p><ol class="pg-how">' + how + '</ol>'
       + (stand ? '<p class="pg-note">ホーム画面のアイコンと Safari では保存場所が別のため、読み込んだ資料と書き足した内容は Safari 側で読み込み直しが必要です。</p>' : "")
-      + '<div class="pg-btns"><a class="btn" id="pgOpen" href="' + guideUrl().replace(/"/g, "&quot;") + '" target="_blank" rel="noopener">Safari で開く</a><button type="button" class="btn link" id="pgCopy">アドレスをコピー</button><button type="button" class="btn link" id="pgClose">閉じる</button></div></div>';
+      + '<div class="pg-btns">' + (window.sxMakePdf ? '<button type="button" class="btn" id="pgPdf">PDF を作る</button>' : "") + '<a class="btn" id="pgOpen" href="' + guideUrl().replace(/"/g, "&quot;") + '" target="_blank" rel="noopener">Safari で開く</a><button type="button" class="btn link" id="pgCopy">アドレスをコピー</button><button type="button" class="btn link" id="pgClose">閉じる</button></div></div>';
     document.body.appendChild(d);
     if (!ios) d.querySelector("#pgOpen").textContent = "別の画面で開く"; else if (!stand && !inApp) d.querySelector("#pgOpen").remove();
     d.querySelector("#pgClose").addEventListener("click", function () { d.remove(); });
+    var pp = d.querySelector("#pgPdf"); if (pp) pp.addEventListener("click", function () { window.sxMakePdf(lastMode); });
     d.querySelector("#pgCopy").addEventListener("click", function () {
       var b = this, u = guideUrl().replace(/[?&]openExternalBrowser=1/, "");
       var ok = function () { b.textContent = "コピーしました"; };
@@ -110,13 +111,18 @@
     });
   }
   // mode="gs"：物件概要書だけ。印刷の画面ができるまで data-print を残す（iPhone は print() がすぐ戻るため、時間で外すと全ページが出ていた）
+  var lastMode = "all";
   window.sxPrint = function (mode) {
+    lastMode = mode || "all";
     var t0 = document.title, b = document.body;
     var done = function () { b.removeAttribute("data-print"); document.title = t0; window.removeEventListener("afterprint", done); };
     if (mode === "gs") {
       var a = window.GS_ADDR || ""; b.setAttribute("data-print", "gs"); document.title = a ? "【物件概要書】" + a : "物件概要書";
       window.addEventListener("afterprint", done);
     }
+    // iPhone のホーム画面アイコンの画面は print() が無視されるので、はじめから PDF を作る（pdf_make.js）
+    var ua = navigator.userAgent, iosApp = window.navigator.standalone === true && (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
+    if (iosApp && window.sxMakePdf) { done(); window.sxMakePdf(mode); return; }
     pStarted = false;
     try { window.print(); } catch (e) {}
     setTimeout(function () { if (!pStarted) { done(); showGuide(); } }, 2500);
