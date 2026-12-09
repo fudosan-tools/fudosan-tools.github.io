@@ -707,6 +707,7 @@
     return bits.join("／") || '<span class="muted">読み取れた項目がありません（画像が粗い・文字のない図面など）</span>';
   }
   function renderDocs() {
+    if ($("docCountTop")) $("docCountTop").textContent = ST.docs.length;   // 検索欄の下の入れ口にも件数を出す
     if (!ST.docs.length) { $("docs").innerHTML = '<div class="empty">まだ資料がありません。</div>'; renderAll(); return; }
     var h = '<div class="tablewrap"><table class="doclist left"><thead><tr><th>資料</th><th>種類（変更可）</th><th>読み取った主な項目</th><th></th></tr></thead><tbody>';
     ST.docs.forEach(function (d) {

@@ -885,3 +885,11 @@ table.gs-t col.a { width: 28mm; }
 .print-guide .pg-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .print-guide .pg-btns .btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 @media screen and (min-width: 641px) { .print-guide { align-items: center; } }
+/* 資料の入れ口（検索欄の下・2026-12-09） */
+.sx-docs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; }
+.sx .sx-docbtn { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; font-weight: 600; cursor: pointer; }
+.sx-docs-t { font-size: 12.5px; color: var(--muted); }
+.sx-docs-n { font-size: 12.5px; color: var(--ink-2); }
+.sx-docs .status { flex-basis: 100%; margin: 0; font-size: 12.5px; min-height: 0; }
+.sx-docs .status:empty { display: none; }
+@media screen and (max-width: 640px) { .sx .sx-docbtn { width: 100%; justify-content: center; } }

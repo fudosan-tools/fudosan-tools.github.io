@@ -128,4 +128,12 @@
     setTimeout(function () { if (!pStarted) { done(); showGuide(); } }, 2500);
   };
   document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-sxprint]"); if (t) { e.preventDefault(); window.sxPrint(t.getAttribute("data-sxprint")); } });
+
+  // 資料の入れ口（検索欄の下）：読み取りの進み具合を、下の 04 と同じ文で上にも出す。指で使う端末では「ドラッグ」の文を変える
+  (function () {
+    var src = document.getElementById("fileStatus"), dst = document.getElementById("fileStatusTop");
+    if (src && dst) new MutationObserver(function () { dst.textContent = src.textContent; }).observe(src, { childList: true, characterData: true, subtree: true });
+    var dt = document.getElementById("dropTxt");
+    if (dt && window.matchMedia && matchMedia("(pointer: coarse)").matches) dt.textContent = "PDF・写真を選んでください（複数可）。iPhone は「写真ライブラリ」「ファイル」「写真を撮る」から選べます。";
+  })();
 })();
