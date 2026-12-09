@@ -118,7 +118,7 @@
   table.gaiyou tr.grp th { background: var(--sheet, #f3f1ec); color: var(--ink); font-weight: 700; text-align: left; letter-spacing: .05em; }
   /* 見た目の作り・印刷（レポートの形）は satei.css */
 </style>
-<link rel="stylesheet" href="satei.css?v=20261209f">
+<link rel="stylesheet" href="satei.css?v=20261210e">
 </head>
 <body class="sx">
 <nav class="toolnav" data-current="satei"></nav>
@@ -160,11 +160,26 @@
 <aside class="rail no-print" aria-label="項目">
   <div class="rail-in">
     <div class="rail-t">目次</div>
-    <a href="#s0"><i>00</i>物件概要書</a><a href="#s1"><i>01</i>所在地・都市計画</a><a href="#s2"><i>02</i>周辺相場</a><a href="#s3"><i>03</i>調整区域・連たん</a><a href="#s4"><i>04</i>物件資料</a><a href="#s5"><i>05</i>面積</a><a href="#s6"><i>06</i>権利関係</a><a href="#s7"><i>07</i>土地形状</a><a href="#s8"><i>08</i>算出方法と注記</a>
+    <a href="#s0"><i>1</i>物件概要書</a>
+    <div class="rail-g">2 物件の情報</div><a href="#sI"><i>2-1</i>項目の確認と入力</a><a href="#sF"><i>2-2</i>販売条件・会社</a><a href="#s4"><i>2-3</i>物件資料</a><a href="#s5"><i>2-4</i>面積</a><a href="#s6"><i>2-5</i>権利関係</a><a href="#s7"><i>2-6</i>土地形状</a>
+    <div class="rail-g">3 周辺の調査</div><a href="#s1"><i>3-1</i>都市計画・交通</a><a href="#s2"><i>3-2</i>周辺相場</a><a href="#s3"><i>3-3</i>調整区域・連たん</a>
+    <a href="#s8"><i>4</i>算出方法と注記</a>
     <button type="button" class="btn rail-print" data-sxprint="all">PDF・印刷</button>
   </div>
 </aside>
 <main class="page">
+  <!-- ① 物件概要書（印刷すると1ページ目） -->
+  <section class="blk" id="blk0">
+  <h2 id="s0" data-en="PROPERTY OUTLINE"><span class="no">1</span>物件概要書</h2>
+  <div class="gs-bar no-print">
+    <p class="small">マイソク（販売図面）と同じ並びの A4 1枚です。資料と公開データから自動で埋めます。<b>「未確認」の所を押すと、その場で入力できます。</b></p>
+    <button type="button" class="btn" id="gsPrint">物件概要書だけ印刷</button>
+  </div>
+  <div class="gs-grid">
+    <div class="gs-stage" id="gsStage"><div class="gs-sheet" id="gsSheet"><div class="gs-wait">所在地を入力するか、物件資料を読み込むと表示します。</div></div></div>
+  </div>
+  </section>
+
   <!-- 印刷したときだけ出る、レポートの頭（1ページ目） -->
   <div class="rep-mast">
     <div class="rep-band"><span>調査資料</span><span>査定補助資料（β版）</span><span id="repNo"></span></div>
@@ -172,38 +187,19 @@
     <dl class="rep-meta"><div><dt>作成日</dt><dd id="repDate"></dd></div><div><dt>基礎資料</dt><dd id="repSrc"></dd></div><div><dt>位置づけ</dt><dd>公開データと資料の自動読み取りによる目安。原本・役所・現地で確認すること</dd></div></dl>
   </div>
   <p class="print-head" id="printHead"></p>
-  <!-- 操作盤：対象地・地図・主要指標（印刷では表紙） -->
-  <section class="deck" aria-label="対象地の概要">
-    <div class="sum-t"><span class="code">KEY FIGURES</span>主要指標</div>
-    <div id="summary" class="summary"><div class="kpi"><div class="k">区域区分</div><div class="v"><span class="na">—</span></div><div class="s">所在地を入力</div></div></div>
-    <div class="deck-grid">
-      <div class="deck-map">
-        <div id="map" role="application" aria-label="地図。クリックした地点を査定します"></div>
-                <div class="map-card" id="mapCard"><div class="mc-h"><span class="code">SPATIAL VIEW</span>地図</div><div class="mc-geo" id="mcGeo">所在地を入力すると、地点を表示します</div></div>
-        <div class="map-legend"><span><i class="lg-pin"></i>査定地点</span><span><i class="lg-ring"></i>相場の集計範囲</span><span><i class="lg-100"></i>半径100m（連たん）</span></div>
-      </div>
-      <div class="target" id="target">
-        <div class="t-head"><span class="code">TARGET</span><span class="live" id="tLive">待機中</span></div>
-        <div class="t-addr" id="tAddr">所在地を入力してください</div>
-        <div class="t-geo" id="tGeo">地番ではなく住居表示（郵便の届く住所）で入力します。地図のクリックでも地点を指定できます。</div>
-        <div class="t-chips" id="tChips"></div>
-        <div class="t-read" id="tRead"></div>
-        <div class="t-cov" id="tCov"></div>
-      </div>
-    </div>
+  <!-- ② 物件の情報（資料と入力） -->
+  <div class="part" id="partA"><span class="part-no">2</span><div><h2 class="part-t">物件の情報</h2><p>読み込んだ資料と手入力。概要書の元になる情報です</p></div></div>
+  <section class="blk" id="blkItems">
+  <h2 id="sI" data-en="ITEMS"><span class="no">2-1</span>項目の確認と入力<span class="cnt" id="manCount"></span></h2>
+  <p class="small no-print">資料・公開データから読み取った値と、その出典です。<b>「未確認」の項目は、その場で手入力できます。</b>値のある項目も「直す」で上書きできます（入れた値を優先して概要書に出します）。</p>
+  <div id="gaiyou"><div class="empty">所在地を入力するか、物件資料を読み込むと表示します。</div></div>
   </section>
 
-  <!-- 00 物件概要（印刷すると1ページ目） -->
-  <section class="blk" id="blk0">
-  <h2 id="s0" data-en="PROPERTY OUTLINE"><span class="no">00</span>物件概要書</h2>
-  <div class="gs-bar no-print">
-    <p class="small">マイソク（販売図面）と同じ並びの A4 1枚です。資料と公開データから自動で埋め、足りない項目は「概要書に書き足す」の欄で入力します。</p>
-    <button type="button" class="btn" id="gsPrint">物件概要書だけ印刷</button>
-  </div>
-  <div class="gs-grid">
-    <div class="gs-stage" id="gsStage"><div class="gs-sheet" id="gsSheet"><div class="gs-wait">所在地を入力するか、物件資料を読み込むと表示します。</div></div></div>
-    <form class="gs-form no-print" id="gsForm" autocomplete="off" onsubmit="return false">
-      <h3>概要書に書き足す</h3>
+  <section class="blk no-print" id="blkForm">
+  <h2 id="sF" data-en="TERMS"><span class="no">2-2</span>販売条件・会社の情報</h2>
+  <p class="small">価格・取引態様・写真・帯（会社の情報）など、資料には無い概要書の項目です。</p>
+    <form class="gs-form" id="gsForm" autocomplete="off" onsubmit="return false">
+      
       <div class="gs-fr stack"><span class="lb">物件写真</span>
         <div class="gs-photo-ctl">
           <label class="btn" for="g_photo">写真を選ぶ</label><input type="file" id="g_photo" accept="image/*" hidden>
@@ -220,24 +216,12 @@
       <div class="gs-fr" id="g_feeFree" hidden><label for="g_feeTxt">手数料の文</label><input id="g_feeTxt" data-gs="feeTxt" placeholder="例：買主様より（3%＋6万円）×消費税"></div>
       <p class="gs-auto small" id="g_feeCalc"></p>
       <div class="gs-fr"><label for="o_company">業者名</label><input id="o_company" data-obi="company" placeholder="例：〇〇不動産株式会社"></div>
-      <h3>交通<span>徒歩の分数は道のり80m＝1分（端数は切り上げ）。物件ごとに地図で確かめてから使う</span></h3>
+      <h3>交通の確認<span>徒歩の分数は道のり80m＝1分（端数は切り上げ）。地図の道のりを入れると概要書の分数を出しなおします。文を自由に書くときは「項目の確認と入力」の「交通」へ</span></h3>
       <div id="g_kotsuList" class="gs-kts"></div>
-      <div class="gs-fr wide"><label for="g_kotsu">交通（手で書く）</label><textarea id="g_kotsu" data-gs="kotsu" rows="2" placeholder="書くと、上の計算より優先して概要書に出します。1行に1つ"></textarea></div>
       <p class="gs-auto small" id="g_kotsuNote">計算はGoogleマップ・ナビタイムより短めに出ることがあります（15地点の比較で多くは差50m以内、最大約160m＝2分）。リンクの地図に表示された<b>道のり（m）</b>を入れると、80m＝1分で分数を出しなおします。地図サービスの「◯分」は歩行速度の基準が異なるため使わないでください。ナビタイムは運賃の表示が無い（徒歩のみの）ルートを見てください。</p>
-      <h3>土地</h3>
-      <div class="gs-fr"><label for="g_road">接道状況</label><input id="g_road" data-gs="road" placeholder="例：南側 公道 幅員4.0m 間口8.5m"></div>
-      <div class="gs-fr"><label for="g_kenri">土地の権利</label><input id="g_kenri" data-gs="kenri" placeholder="例：所有権"></div>
-      <div class="gs-fr"><label for="g_genkyo">現況</label><input id="g_genkyo" data-gs="genkyo" placeholder="例：空家／居住中／更地"></div>
-      <div class="gs-fr"><label for="g_hiki">引渡し</label><input id="g_hiki" data-gs="hiki" placeholder="例：相談／即時"></div>
-      <div class="gs-fr"><label for="g_setsubi">設備</label><input id="g_setsubi" data-gs="setsubi" placeholder="例：公営水道・本下水・都市ガス"></div>
       <div id="g_bldBox">
       <h3 id="g_bldH">建物</h3>
       <div class="gs-fr" id="g_kofuRow"><label for="g_kofu">古家の扱い</label><select id="g_kofu" data-gs="kofu"><option value="">現況渡し</option><option>更地渡し（売主負担で解体）</option><option>相談</option></select></div>
-      <div class="gs-fr"><label for="g_bArea">建物面積</label><input id="g_bArea" data-gs="bArea" placeholder="例：延床 98.5㎡（1階 52.0㎡・2階 46.5㎡）"></div>
-      <div class="gs-fr"><label for="g_kozo">構造・階数</label><input id="g_kozo" data-gs="kozo" placeholder="例：木造スレート葺2階建"></div>
-      <div class="gs-fr"><label for="g_chiku">建築年月</label><input id="g_chiku" data-gs="chiku" placeholder="例：1998年3月"></div>
-      <div class="gs-fr"><label for="g_madori">間取り</label><input id="g_madori" data-gs="madori" placeholder="例：4LDK"></div>
-      <div class="gs-fr"><label for="g_parking">駐車場</label><input id="g_parking" data-gs="parking" placeholder="例：1台（並列2台可）"></div>
       </div>
       <h3>備考</h3>
       <div class="gs-fr wide"><label for="g_bikou">備考</label><textarea id="g_bikou" data-gs="bikou" rows="3" placeholder="1行に1つ。例：建築条件なし"></textarea></div>
@@ -248,59 +232,11 @@
       <div class="gs-fr"><label for="o_assoc">所属団体</label><input id="o_assoc" data-obi="assoc" placeholder="例：（公社）〇〇宅地建物取引業協会会員"></div>
       <div class="gs-fr"><label for="o_person">担当者</label><input id="o_person" data-obi="person"></div>
     </form>
-  </div>
-  <h3 class="gs-src-h">項目ごとの出典と確認<span>概要書の各項目を、どの資料・データから取ったか</span></h3>
-  <div id="gaiyou"><div class="empty">所在地を入力するか、物件資料を読み込むと表示します。</div></div>
-  </section>
-
-  <!-- 01 所在地・都市計画 -->
-  <section class="blk">
-  <h2 id="s1" data-en="LOCATION / ZONING"><span class="no">01</span>所在地・都市計画</h2>
-  <div id="cityPlan"><div class="empty">所在地を入力するか、地図をクリックしてください。</div></div>
-  <h3 class="rent-h">交通（駅・バス）<span>最寄駅と最寄りのバス停までの徒歩、バス停から駅までの乗車時間の目安</span></h3>
-  <div id="kotsu"><div class="empty">所在地を指定すると表示します。</div></div>
-  </section>
-
-  <!-- 02 周辺相場 -->
-  <section class="blk">
-  <h2 id="s2" data-en="MARKET"><span class="no">02</span>周辺相場</h2>
-  <div class="row no-print" style="gap:10px;align-items:center;margin:0 0 8px">
-    <span class="small">集計範囲</span>
-    <div class="seg" id="kmSeg"><button type="button" data-km="0.5">500m</button><button type="button" data-km="1" class="on">1km</button><button type="button" data-km="2">2km</button><button type="button" data-km="3">3km</button></div>
-    <a class="btn link" id="toMap" href="../相場マップ試作/web/index.html">相場マップで詳しく見る</a>
-  </div>
-  <div id="souba"><div class="empty">所在地を指定すると表示します。</div></div>
-
-  </section>
-
-  <!-- 03 調整区域・連たん -->
-  <section class="blk">
-  <h2 id="s3" data-en="URBANIZATION CONTROL"><span class="no">03</span>市街化調整区域・連たん</h2>
-  <div id="rentanVerdict"></div>
-  <div id="rentan"><div class="empty">所在地を指定すると表示します。</div></div>
-  <div id="rentanBody" hidden>
-    <h3>条件と判定</h3>
-    <div id="rentanChecks"></div>
-    <h3 class="no-print">資料で分からないことの入力</h3>
-    <p class="small no-print" style="margin:0 0 6px">登記・評価証明・検査済証を読み込むと自動で反映します。資料が手元にない項目は、確認できた内容を選んでください（この端末に保存）。</p>
-    <div id="rentanInputs" class="rinputs no-print"></div>
-    <h3>連たんの計測（地図）</h3>
-    <div id="rentanFigures"></div>
-    <div class="rtools no-print">
-      <button type="button" class="btn" id="rAdd">建物を足す（地図をクリック）</button>
-      <button type="button" class="btn" id="rReset">手直しを元に戻す</button>
-      <span class="small" id="rEditMsg"></span>
-    </div>
-    <div id="rmap" role="application" aria-label="連たんの計測の地図。建物をクリックすると数える・数えないを切りかえます"></div>
-    <div id="rentanLegend" class="rlegend"></div>
-    <div id="rentanNotes"></div>
-  </div>
-
   </section>
 
   <!-- 04 物件資料 -->
   <section class="blk">
-  <h2 id="s4" data-en="DOCUMENTS"><span class="no">04</span>物件資料の読み込み</h2>
+  <h2 id="s4" data-en="DOCUMENTS"><span class="no">2-3</span>物件資料の読み込み</h2>
   <p class="small">登記事項証明書（謄本）・固定資産評価証明・売買契約書・重要事項説明書・賃貸借契約書・借地契約書・公図・地積測量図・マイソクを読み込めます。資料はこの端末の中だけで読み取り、外部には送信しません。</p>
   <div class="drop no-print" id="drop">
     <p style="margin:0 0 8px" id="dropTxt">ここにPDF・画像をドラッグするか、ファイルを選択してください（複数可）</p>
@@ -336,21 +272,21 @@
 
   <!-- 05 面積 -->
   <section class="blk">
-  <h2 id="s5" data-en="AREA"><span class="no">05</span>面積</h2>
+  <h2 id="s5" data-en="AREA"><span class="no">2-4</span>面積</h2>
   <div id="area"><div class="empty">資料を読み込むと表示します。</div></div>
 
   </section>
 
   <!-- 06 権利関係 -->
   <section class="blk">
-  <h2 id="s6" data-en="RIGHTS"><span class="no">06</span>権利関係</h2>
+  <h2 id="s6" data-en="RIGHTS"><span class="no">2-5</span>権利関係</h2>
   <div id="rights"><div class="empty">登記事項証明書・賃貸借契約書などを読み込むと表示します。</div></div>
 
   </section>
 
   <!-- 07 土地形状 -->
   <section class="blk">
-  <h2 id="s7" data-en="LOT SHAPE"><span class="no">07</span>土地形状</h2>
+  <h2 id="s7" data-en="LOT SHAPE"><span class="no">2-6</span>土地形状</h2>
   <div id="shape"><div class="empty">地積測量図・公図を読み込むと表示します。</div></div>
   <section class="panel no-print" style="margin-top:12px">
     <h3>座標求積表の入力（読み取れない場合）</h3>
@@ -361,15 +297,84 @@
 
   </section>
 
+  <!-- ③ 周辺の調査（所在地から自動） -->
+  <div class="part" id="partB"><span class="part-no">3</span><div><h2 class="part-t">周辺の調査</h2><p>所在地から公開データで自動で調べた結果です</p></div></div>
+  <!-- 操作盤：対象地・地図・主要指標（印刷では表紙） -->
+  <section class="deck" aria-label="対象地の概要">
+    <div class="sum-t"><span class="code">KEY FIGURES</span>主要指標</div>
+    <div id="summary" class="summary"><div class="kpi"><div class="k">区域区分</div><div class="v"><span class="na">—</span></div><div class="s">所在地を入力</div></div></div>
+    <div class="deck-grid">
+      <div class="deck-map">
+        <div id="map" role="application" aria-label="地図。クリックした地点を査定します"></div>
+                <div class="map-card" id="mapCard"><div class="mc-h"><span class="code">SPATIAL VIEW</span>地図</div><div class="mc-geo" id="mcGeo">所在地を入力すると、地点を表示します</div></div>
+        <div class="map-legend"><span><i class="lg-pin"></i>査定地点</span><span><i class="lg-ring"></i>相場の集計範囲</span><span><i class="lg-100"></i>半径100m（連たん）</span></div>
+      </div>
+      <div class="target" id="target">
+        <div class="t-head"><span class="code">TARGET</span><span class="live" id="tLive">待機中</span></div>
+        <div class="t-addr" id="tAddr">所在地を入力してください</div>
+        <div class="t-geo" id="tGeo">地番ではなく住居表示（郵便の届く住所）で入力します。地図のクリックでも地点を指定できます。</div>
+        <div class="t-chips" id="tChips"></div>
+        <div class="t-read" id="tRead"></div>
+        <div class="t-cov" id="tCov"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 01 所在地・都市計画 -->
+  <section class="blk">
+  <h2 id="s1" data-en="LOCATION / ZONING"><span class="no">3-1</span>所在地・都市計画・交通</h2>
+  <div id="cityPlan"><div class="empty">所在地を入力するか、地図をクリックしてください。</div></div>
+  <h3 class="rent-h">交通（駅・バス）<span>最寄駅と最寄りのバス停までの徒歩、バス停から駅までの乗車時間の目安</span></h3>
+  <div id="kotsu"><div class="empty">所在地を指定すると表示します。</div></div>
+  </section>
+
+  <!-- 02 周辺相場 -->
+  <section class="blk">
+  <h2 id="s2" data-en="MARKET"><span class="no">3-2</span>周辺相場</h2>
+  <div class="row no-print" style="gap:10px;align-items:center;margin:0 0 8px">
+    <span class="small">集計範囲</span>
+    <div class="seg" id="kmSeg"><button type="button" data-km="0.5">500m</button><button type="button" data-km="1" class="on">1km</button><button type="button" data-km="2">2km</button><button type="button" data-km="3">3km</button></div>
+    <a class="btn link" id="toMap" href="../相場マップ試作/web/index.html">相場マップで詳しく見る</a>
+  </div>
+  <div id="souba"><div class="empty">所在地を指定すると表示します。</div></div>
+
+  </section>
+
+  <!-- 03 調整区域・連たん -->
+  <section class="blk">
+  <h2 id="s3" data-en="URBANIZATION CONTROL"><span class="no">3-3</span>市街化調整区域・連たん</h2>
+  <div id="rentanVerdict"></div>
+  <div id="rentan"><div class="empty">所在地を指定すると表示します。</div></div>
+  <div id="rentanBody" hidden>
+    <h3>条件と判定</h3>
+    <div id="rentanChecks"></div>
+    <h3 class="no-print">資料で分からないことの入力</h3>
+    <p class="small no-print" style="margin:0 0 6px">登記・評価証明・検査済証を読み込むと自動で反映します。資料が手元にない項目は、確認できた内容を選んでください（この端末に保存）。</p>
+    <div id="rentanInputs" class="rinputs no-print"></div>
+    <h3>連たんの計測（地図）</h3>
+    <div id="rentanFigures"></div>
+    <div class="rtools no-print">
+      <button type="button" class="btn" id="rAdd">建物を足す（地図をクリック）</button>
+      <button type="button" class="btn" id="rReset">手直しを元に戻す</button>
+      <span class="small" id="rEditMsg"></span>
+    </div>
+    <div id="rmap" role="application" aria-label="連たんの計測の地図。建物をクリックすると数える・数えないを切りかえます"></div>
+    <div id="rentanLegend" class="rlegend"></div>
+    <div id="rentanNotes"></div>
+  </div>
+
+  </section>
+
   <!-- 08 算出方法と注記 -->
   <section class="blk">
-  <h2 id="s8" data-en="METHODOLOGY"><span class="no">08</span>算出方法と注記</h2>
+  <h2 id="s8" data-en="METHODOLOGY"><span class="no">4</span>算出方法と注記</h2>
   <div id="rentanHistPrint" class="print-block"></div>
   <ul class="notes">
     <li><b>本シートは査定の補助資料（β版）です。</b>表示内容は公開データと資料の自動読み取りに基づく目安で、正確性を保証しません。都市計画・建築の可否は市区町村の窓口、権利関係は登記事項証明書の原本、面積・境界は測量図と現地で必ず確認してください。</li>
     <li>都市計画：物件調査と同じデータ（東京都都市整備局「都市計画決定情報GISデータ」、国土交通省「国土数値情報（都市計画決定情報）」2024年度版等、CC BY 4.0）を加工して表示しています。時点は市区町村ごとに異なります。</li>
     <li>周辺相場：国土交通省「不動産情報ライブラリ」の不動産取引価格情報・成約価格情報（相場マップと同じデータ。<span id="soubaPeriod"></span>）を加工して作成。取引データは町単位のため、町の代表点が集計範囲の円内にある町と、査定地点を含む町の取引を集計しています。土地・中古マンションは坪単価（土地は土地面積、マンションは専有面積あたり）、戸建・収益等は総額の中央値で、外れ値（四分位範囲の1.5倍、5〜9件は3倍を超える取引）を除外しています。5件未満は参考値です。市街化調整区域の取引は、取引データの「都市計画」欄が「市街化調整区域」のものです。</li>
     <li>賃料相場（想定家賃）：総務省統計局「令和5年住宅・土地統計調査」第130表（民営借家・専用住宅の1か月当たり家賃、2023年10月時点、e-Stat）の市区ごとの中央値に、募集物件の相場に合わせた地域・間取りごとの係数と、集計範囲の売買単価による立地補正をかけた推計です（相場マップと同じ計算）。町村は統計表に無いため都道府県の数値を使います。個別の物件の家賃は、築年数・駅距離・設備・近くの募集事例で必ず確認してください。</li>
+    <li>概要書の交通：電車は「路線「駅名」駅 徒歩◯分」（路線は国土数値情報の鉄道データの事業者・路線名を、JR・東京メトロなどの通称に直して最大2つ）。駅まで徒歩15分をこえる地点は、バス便を「路線「駅名」駅 バス◯〜◯分「停留所名」停 徒歩◯分」の形で先に書き、その駅までの行を添えます。駅まで徒歩30分（道のり2,400m）をこえるときは、徒歩ではなく「約◯km（車で約◯〜◯分）」と書きます。車の時間は道のり÷時速30〜20kmの目安（信号・渋滞で変わります）。道路をたどれない遠い駅は直線距離×1.3の目安です。</li>
     <li>連たん：国土地理院「基盤地図情報（基本項目）」の建築物の外周線（地理院タイル experimental_fgd・ズーム18）から建築物を数えた目安です。基盤地図情報の整備時点（多くは数年前）以降の新築・解体は反映されません。開発審査会等の基準は「敷地」単位（共同住宅は1棟＝1等）で数えるため、付属建物・物置等を含む本集計とは一致しません。「建物間50m以内の連なり」は建物の外周どうしの距離で判定しており、敷地間の距離で判定する基準より少なめに出ます。判断は必ず市区町村の開発許可の窓口で確認してください。</li>
     <li>連たん・43条2項の市区町村ごとの基準：接道の特例と同じ調査データ（東京都・神奈川県・埼玉県・千葉県・愛知県・大阪府・福岡県）。その他の地域は未収録です。</li>
     <li>資料の読み取り：PDFの文字情報、または画像の文字認識（Tesseract.js）で読み取り、決まった記載（「地積」「持分」「賃料」等）を探して項目に整理します。AIや外部サービスは使用していません。登記の下線（抹消事項）は可能な範囲で判定しますが、読み誤りがあり得ます。数値は必ず原本と照合してください。</li>
@@ -399,8 +404,8 @@
 <script src="rentan_core.js?v=20261205e"></script>
 <script src="rent_est.js?v=20261205e"></script>
 <script src="reader.js"></script>
-<script src="satei.js?v=20261209f"></script>
-<script src="satei_ui.js?v=20261209f"></script>
+<script src="satei.js?v=20261210e"></script>
+<script src="satei_ui.js?v=20261210a"></script>
 <script src="pdf_make.js?v=20261209e"></script>
 </body>
 </html>
