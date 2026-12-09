@@ -314,10 +314,16 @@
     <div id="driveKeyInput">
       <label for="driveKey">Google APIキー（物件ノートと共通。この端末にのみ保存）</label>
       <input type="password" id="driveKey" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <ol>
-        <li><a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noopener">Google Drive API</a> を有効化します。</li>
-        <li>「認証情報」から APIキーを作成し、アプリケーションの制限を「ウェブサイト」にして <code id="driveSite"></code> を追加します。</li>
-      </ol>
+      <details><summary class="small">APIキーの作り方（最初の1回だけ・追加の費用なし）</summary>
+        <ol>
+          <li><a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noopener">Google Drive API のページ</a>でプロジェクトを作成し、「有効にする」を押します。</li>
+          <li><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">認証情報のページ</a>で「認証情報を作成」→「APIキー」を選びます。</li>
+          <li>アプリケーションの制限を「ウェブサイト」にして <code id="driveSite"></code> を追加します。</li>
+          <li>APIの制限を「キーを制限」にして、Google Drive API だけを選んで保存します。</li>
+          <li>作成したキーを上の欄に貼り付けます（この端末・この開き方ごとに1回）。</li>
+        </ol>
+        <p class="small muted">キーはご自身で作成したものを使用し、第三者に共有しないでください。</p>
+      </details>
     </div>
     <p class="small" id="driveKeySaved" hidden>APIキー：この端末に保存済み <button type="button" class="btn" id="driveKeyDel">キーを削除</button></p>
     <p style="margin:8px 0 0;display:flex;gap:8px"><button type="button" class="btn primary" id="driveBtn">リンクから読み込む</button><button type="button" class="btn" id="driveStop" hidden>中止</button></p>
