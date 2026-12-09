@@ -928,12 +928,7 @@
     // スマホなど縮んで見えるときは、タップで原寸（横にずらして読む）⇔ 全体
     $("gsStage").addEventListener("click", function (e) { var st = $("gsStage"); if (!st.classList.contains("small") && !st.classList.contains("zoom")) return; st.classList.toggle("zoom"); st.scrollLeft = 0; fitSheet(); });
     var pb = $("gsPrint");
-    if (pb) pb.addEventListener("click", function () {
-      var t0 = document.title, a = GS_LAST && GS_LAST.c.addr;
-      document.body.setAttribute("data-print", "gs"); document.title = a ? "【物件概要書】" + a : "物件概要書";
-      var done = function () { document.body.removeAttribute("data-print"); document.title = t0; window.removeEventListener("afterprint", done); };
-      window.addEventListener("afterprint", done); window.print(); setTimeout(done, 1500);
-    });
+    if (pb) pb.addEventListener("click", function () { window.GS_ADDR = (GS_LAST && GS_LAST.c.addr) || ""; window.sxPrint("gs"); });
   })();
 
   // ---------------------------------------------------------------- 00 の下：項目ごとの出典と確認（概要書の元のデータ）

@@ -72,4 +72,54 @@
   var opened = [];
   window.addEventListener("beforeprint", function () { opened = []; document.querySelectorAll("details:not([open])").forEach(function (d) { d.open = true; opened.push(d); }); });
   window.addEventListener("afterprint", function () { opened.forEach(function (d) { d.open = false; }); opened = []; });
+
+  // 印刷ボタン（2026-12-09 SHUさん「印刷ボタン反応しない」）
+  // iPhone の「ホーム画面に追加」したアイコンや、LINE などアプリの中の画面では window.print() が何も起こさない。
+  // 印刷の画面が開いたかを beforeprint で確かめ、開かなければ、開き方の案内を出す（ボタンを押しても無反応にしない）
+  var pStarted = false;
+  window.addEventListener("beforeprint", function () { pStarted = true; var g = document.getElementById("printGuide"); if (g) g.remove(); });
+  function guideUrl() {
+    var u = location.origin + location.pathname, q = "";
+    try { q = (document.getElementById("q") || {}).value || ""; } catch (e) {}
+    var ps = new URLSearchParams(); if (q) ps.set("q", q);
+    if (/\bLine\//i.test(navigator.userAgent)) ps.set("openExternalBrowser", "1");
+    var t = ps.toString(); return u + (t ? "?" + t : "");
+  }
+  function showGuide() {
+    var old = document.getElementById("printGuide"); if (old) old.remove();
+    var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    var stand = window.navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+    var inApp = /\bLine\/|FBAN|FBAV|Instagram|Twitter|MicroMessenger/i.test(ua);
+    var why = stand ? "ホーム画面に追加したアイコンから開いた画面では、iPhone の仕様で印刷画面を開けません。"
+      : inApp ? "LINE などアプリ内の画面では、印刷画面を開けません。"
+      : "このブラウザでは、ボタンから印刷画面を開けませんでした。";
+    var how = ios ? "<li>Safari で開いて、もう一度「印刷」を押す</li><li>または、Safari の共有ボタン（□↑）→「プリント」</li><li>PDF で保存するときは、プリント画面の共有ボタン →「ファイルに保存」</li>"
+      : "<li>ブラウザのメニュー →「印刷」（パソコンは Ctrl＋P／⌘＋P）</li>";
+    var d = document.createElement("div"); d.id = "printGuide"; d.className = "print-guide no-print"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "印刷の方法");
+    d.innerHTML = '<div class="pg-in"><p class="pg-t">印刷画面が開きませんでした</p><p class="pg-why">' + why + '</p><ol class="pg-how">' + how + '</ol>'
+      + (stand ? '<p class="pg-note">ホーム画面のアイコンと Safari では保存場所が別のため、読み込んだ資料と書き足した内容は Safari 側で読み込み直しが必要です。</p>' : "")
+      + '<div class="pg-btns"><a class="btn" id="pgOpen" href="' + guideUrl().replace(/"/g, "&quot;") + '" target="_blank" rel="noopener">Safari で開く</a><button type="button" class="btn link" id="pgCopy">アドレスをコピー</button><button type="button" class="btn link" id="pgClose">閉じる</button></div></div>';
+    document.body.appendChild(d);
+    if (!ios) d.querySelector("#pgOpen").textContent = "別の画面で開く"; else if (!stand && !inApp) d.querySelector("#pgOpen").remove();
+    d.querySelector("#pgClose").addEventListener("click", function () { d.remove(); });
+    d.querySelector("#pgCopy").addEventListener("click", function () {
+      var b = this, u = guideUrl().replace(/[?&]openExternalBrowser=1/, "");
+      var ok = function () { b.textContent = "コピーしました"; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(ok, function () { prompt("アドレス", u); });
+      else prompt("アドレス", u);
+    });
+  }
+  // mode="gs"：物件概要書だけ。印刷の画面ができるまで data-print を残す（iPhone は print() がすぐ戻るため、時間で外すと全ページが出ていた）
+  window.sxPrint = function (mode) {
+    var t0 = document.title, b = document.body;
+    var done = function () { b.removeAttribute("data-print"); document.title = t0; window.removeEventListener("afterprint", done); };
+    if (mode === "gs") {
+      var a = window.GS_ADDR || ""; b.setAttribute("data-print", "gs"); document.title = a ? "【物件概要書】" + a : "物件概要書";
+      window.addEventListener("afterprint", done);
+    }
+    pStarted = false;
+    try { window.print(); } catch (e) {}
+    setTimeout(function () { if (!pStarted) { done(); showGuide(); } }, 2500);
+  };
+  document.addEventListener("click", function (e) { var t = e.target.closest && e.target.closest("[data-sxprint]"); if (t) { e.preventDefault(); window.sxPrint(t.getAttribute("data-sxprint")); } });
 })();
