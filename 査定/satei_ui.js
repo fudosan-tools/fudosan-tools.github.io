@@ -133,6 +133,15 @@
   (function () {
     var src = document.getElementById("fileStatus"), dst = document.getElementById("fileStatusTop");
     if (src && dst) new MutationObserver(function () { dst.textContent = src.textContent; }).observe(src, { childList: true, characterData: true, subtree: true });
+    // ドライブのリンク：04 の入れ口まで移って、リンクの欄を開く（キーはこの端末に1回入れれば残る）
+    var dj = document.getElementById("driveJump"), box = document.getElementById("driveBox");
+    if (dj && box) dj.addEventListener("click", function () {
+      box.scrollIntoView({ block: "start" });   // ページが長いので、すべらせずにすぐ移る
+      box.classList.add("flash"); setTimeout(function () { box.classList.remove("flash"); }, 1600);
+      var ta = document.getElementById("driveLinks"); if (ta) setTimeout(function () { try { ta.focus({ preventScroll: true }); } catch (e) { ta.focus(); } }, 450);
+    });
+    var ds = document.getElementById("driveStatus");
+    if (ds && dst) new MutationObserver(function () { if (ds.textContent) dst.textContent = "ドライブ：" + ds.textContent; }).observe(ds, { childList: true, characterData: true, subtree: true });
     var dt = document.getElementById("dropTxt");
     if (dt && window.matchMedia && matchMedia("(pointer: coarse)").matches) dt.textContent = "PDF・写真を選んでください（複数可）。iPhone は「写真ライブラリ」「ファイル」「写真を撮る」から選べます。";
   })();

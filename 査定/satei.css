@@ -893,3 +893,5 @@ table.gs-t col.a { width: 28mm; }
 .sx-docs .status { flex-basis: 100%; margin: 0; font-size: 12.5px; min-height: 0; }
 .sx-docs .status:empty { display: none; }
 @media screen and (max-width: 640px) { .sx .sx-docbtn { width: 100%; justify-content: center; } }
+.sx .drive { scroll-margin-top: 110px; transition: box-shadow .3s; }
+.sx .drive.flash { box-shadow: 0 0 0 3px var(--accent); }
