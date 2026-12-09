@@ -211,6 +211,7 @@
     var g = document.getElementById("printGuide"); if (g) g.remove();
     var d = panel('<p class="pg-t">PDF を作っています</p><p class="pg-why" id="pdfStep">準備しています…</p><p class="pg-note">iPhone のホーム画面アイコンの画面では印刷画面を開けないため、PDF を作ってから「共有」で印刷します。10〜30秒ほどかかります。</p>');
     var t0 = Date.now();
+    var busy = /(集計中|計算中|判定中|調べています|読み込んでいます)…/.test((document.querySelector("main") || document.body).innerText);
     make(mode, function (n, all) { var s = document.getElementById("pdfStep"); if (s) s.textContent = n + " / " + all + " ページ目を作っています…"; })
       .then(function (r) {
         var file = null; try { file = new File([r.blob], r.name, { type: "application/pdf" }); } catch (e) {}
@@ -218,6 +219,7 @@
         var canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
         d = panel('<p class="pg-t">PDF ができました（' + r.pages + ' ページ）</p>'
           + '<p class="pg-why">' + (canShare ? "「共有・プリント」を押し、出てきた一覧の「プリント」で印刷、「ファイルに保存」で保存できます。" : "「PDF を開く」で開き、共有ボタンから印刷・保存できます。") + "</p>"
+          + (busy ? '<p class="pg-note">作った時点で、まだ読み込み中の項目がありました。気になるときは、読み込みが終わってからもう一度作ってください。</p>' : "")
           + '<div class="pg-btns">' + (canShare ? '<button type="button" class="btn" id="pdfShare">共有・プリント</button>' : "")
           + '<a class="btn' + (canShare ? " link" : "") + '" id="pdfOpen" href="' + url + '" download="' + esc(r.name) + '" target="_blank" rel="noopener">PDF を開く</a>'
           + '<button type="button" class="btn link" id="pdfClose">閉じる</button></div>');
