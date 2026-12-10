@@ -8,13 +8,13 @@
 <meta name="apple-mobile-web-app-title" content="不動産ツール">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark light">
-<script>try{document.documentElement.dataset.theme=localStorage.getItem("fudosanSatei.theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script>
+<meta name="color-scheme" content="light dark">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("fudosanSatei.theme2")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <title>査定β版</title>
 <link rel="stylesheet" href="../共通/common.css?v=20261209e">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+JP:wght@600&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap">
 <style>
   /* 査定β版だけで使う部品 */
   .beta { display: inline-block; font-size: 11px; letter-spacing: .08em; color: #fff; background: var(--satei, #b5452b); padding: 1px 7px; border-radius: 2px; margin-left: 6px; vertical-align: 2px; }
@@ -118,17 +118,17 @@
   table.gaiyou tr.grp th { background: var(--sheet, #f3f1ec); color: var(--ink); font-weight: 700; text-align: left; letter-spacing: .05em; }
   /* 見た目の作り・印刷（レポートの形）は satei.css */
 </style>
-<link rel="stylesheet" href="satei.css?v=20261210j">
+<link rel="stylesheet" href="satei.css?v=20261210n">
 </head>
 <body class="sx">
 <nav class="toolnav" data-current="satei"></nav>
 <header class="sx-hero">
   <div class="in">
     <div class="sx-top">
-      <div class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="34" height="34"><rect x="1" y="1" width="30" height="30" rx="8" fill="none" stroke="currentColor" stroke-opacity=".35"/><path d="M8 22 L14 10 L18 17 L21 13 L25 22 Z" fill="none" stroke="#5ee0ff" stroke-width="1.6" stroke-linejoin="round"/><circle cx="21" cy="13" r="2" fill="#5ee0ff"/></svg></div>
+      <div class="logo" aria-hidden="true"><svg viewBox="0 0 40 40" width="40" height="40"><path class="lg-lot" d="M3 27 L20 18.5 L37 27 L20 35.5 Z" fill="none" stroke-width="1.4" stroke-linejoin="round"/><path class="lg-bld" d="M11 25 L20 20.5 L29 25 L20 29.5 Z M11 25 V13 L20 8.5 L29 13 V25 M20 29.5 V17.5 M11 13 L20 17.5 L29 13" fill="none" stroke-width="1.6" stroke-linejoin="round"/><g class="lg-pt"><circle cx="3" cy="27" r="2"/><circle cx="20" cy="18.5" r="2"/><circle cx="37" cy="27" r="2"/><circle cx="20" cy="35.5" r="2"/></g></svg></div>
       <div>
         <div class="eyebrow"><span class="code">PROPERTY INTELLIGENCE</span><span class="beta">β版</span></div>
-        <h1>査定β版<span class="h1-sub">不動産査定の調査資料</span></h1>
+        <h1>査定β版<span class="h1-sub">資料のAI読み取り × 公開データの物件調査</span></h1>
       </div>
     </div>
     <section class="sx-search no-print" aria-label="所在地で検索">
@@ -160,7 +160,11 @@
       </ol>
       <p class="status sx-fstat" id="fileStatusTop" aria-live="polite"></p>
     </section>
-    <button type="button" class="theme-btn no-print" id="themeBtn" aria-label="画面の明るさを切りかえる"><svg class="ic-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><svg class="ic-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span id="themeTxt">ダーク</span></button>
+    <!-- 右上：明るい／暗いの切りかえと PDF・印刷（7代目・チャッピーの3案に共通の形） -->
+    <div class="hd-act no-print">
+      <button type="button" class="theme-btn theme-seg" id="themeBtn" aria-label="画面の明るさを切りかえる"><span class="sg sg-l"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>ライト</span><span class="sg sg-d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>ダーク</span></button>
+      <button type="button" class="btn primary hd-print" data-sxprint="all"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>PDF・印刷</button>
+    </div>
   </div>
 </header>
 <div class="sx-shell">
@@ -175,6 +179,27 @@
   </div>
 </aside>
 <main class="page">
+  <!-- AI調査の概要（7代目・2026-12-10。画面だけ）：AIが資料から読んだ項目・公開データで取った項目・確認待ちの数と、地点の地図・土地の形・用途地域 -->
+  <section class="ops no-print" id="sxOps" aria-label="AI調査の概要">
+    <div class="ops-l">
+      <div class="ops-h">
+        <span class="ops-ic" aria-hidden="true"><svg viewBox="0 0 32 32" width="30" height="30"><rect x="8" y="8" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v4M16 4v4M20 4v4M12 24v4M16 24v4M20 24v4M4 12h4M4 16h4M4 20h4M24 12h4M24 16h4M24 20h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><text x="16" y="19.6" text-anchor="middle" font-size="8.5" font-weight="700" fill="currentColor" font-family="Inter, sans-serif">AI</text></svg></span>
+        <div><div class="ops-t">AI調査の概要</div><p>資料の読み取り・公開データの取得・確認・出力</p></div>
+      </div>
+      <div class="ops-prog"><span class="k">情報のそろい具合</span><b id="opsPct">—</b><i class="bar"><u id="opsBar"></u></i><span class="c" id="opsCnt">所在地を入れると始まります</span></div>
+      <div class="ops-cards">
+        <a class="oc" href="#s4"><span class="oc-t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z M14 3v4h4 M9 12h6M9 16h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>資料のAI読み取り</span><span class="oc-s">PDF・写真から項目を読む</span><dl><div><dt>読み込んだ資料</dt><dd id="ocDocs">0<small>件</small></dd></div><div><dt>読み取れた項目</dt><dd id="ocDoc">0<small>件</small></dd></div></dl></a>
+        <a class="oc" href="#partB"><span class="oc-t"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>公開データの取得</span><span class="oc-s">都市計画・相場・交通</span><dl><div><dt>取得した項目</dt><dd id="ocOpen">0<small>件</small></dd></div><div><dt>相場の範囲</dt><dd id="ocKm">—</dd></div></dl></a>
+        <a class="oc" href="#sI"><span class="oc-t"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 12.5l2.8 2.8L16.5 9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>確認・手入力</span><span class="oc-s">読めなかった項目を入れる</span><dl><div><dt>未確認</dt><dd id="ocMiss">0<small>件</small></dd></div><div><dt>手入力</dt><dd id="ocMan">0<small>件</small></dd></div></dl></a>
+        <a class="oc" href="#s0" data-sxprint="all"><span class="oc-t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>出力</span><span class="oc-s">概要書と調査資料</span><dl><div><dt>概要書</dt><dd>A4<small> 1枚</small></dd></div><div><dt>形式</dt><dd>PDF<small>・印刷</small></dd></div></dl></a>
+      </div>
+    </div>
+    <div class="ops-r">
+      <a class="ot sx-loc" id="sxLoc" href="#partB" aria-label="調べている地点の地図（周辺の調査へ移る）"><span class="ot-t">調査地点</span><div class="mm" id="sxLocMap"></div><span class="xh"></span><span class="ring"></span><span class="xy" id="sxLocXY"></span><span class="at">地理院タイル</span><span class="none">所在地を入れると出ます</span></a>
+      <a class="ot" href="#s7"><span class="ot-t">土地の形</span><div class="ot-b" id="opsShape"><span class="none">地積測量図を読み込むと出ます</span></div></a>
+      <a class="ot" href="#s1"><span class="ot-t">用途地域</span><div class="ot-b" id="opsZone"><span class="none">所在地を入れると出ます</span></div></a>
+    </div>
+  </section>
   <!-- ① 物件概要書（印刷すると1ページ目） -->
   <section class="blk" id="blk0">
   <h2 id="s0" data-en="PROPERTY OUTLINE"><span class="no">1</span>物件概要書</h2>
@@ -417,8 +442,8 @@
 <script src="rentan_core.js?v=20261205e"></script>
 <script src="rent_est.js?v=20261205e"></script>
 <script src="reader.js"></script>
-<script src="satei.js?v=20261210g"></script>
-<script src="satei_ui.js?v=20261210a"></script>
+<script src="satei.js?v=20261210j"></script>
+<script src="satei_ui.js?v=20261210b"></script>
 <script src="pdf_make.js?v=20261209e"></script>
 </body>
 </html>

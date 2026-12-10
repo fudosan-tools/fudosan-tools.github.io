@@ -1056,7 +1056,64 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-gs="' + key + '"]'), function (el) { el.value = val; });
     save(); renderGaiyou();
   }
+  // 値の出どころの札（7代目・2026-12-10）：資料をAIで読んだ値は「AI読み取り」、国・自治体の公開データは「公開データ」（見た目は satei.css。印刷には出さない）
+  function srcKinds(root) {
+    if (!root) return;
+    Array.prototype.forEach.call(root.querySelectorAll(".src"), function (s) {
+      var t = s.textContent || "";
+      var k = /^手入力/.test(t) ? "" : /データ|国土|ライブラリ|地理院|国交省|国土交通省/.test(t) ? "open" : /証明書|測量図|公図|謄本|重要事項|マイソク|契約書|評価|図面|検査済|資料/.test(t) ? "doc" : "";
+      if (k) s.setAttribute("data-k", k);
+    });
+  }
+  // AI調査の概要（7代目・2026-12-10。画面だけ）：2-1 の表から数を数えて、上のまとめに入れる
+  var ZONE_COL = [["第一種低層", "#2e9e5b"], ["第二種低層", "#8cc97b"], ["第一種中高層", "#b8d86b"], ["第二種中高層", "#e3dc6f"], ["第一種住居", "#f3df85"], ["第二種住居", "#f2c98a"], ["準住居", "#efb27c"], ["田園住居", "#b5d68c"], ["近隣商業", "#f2a7bb"], ["商業", "#e5738f"], ["準工業", "#b9a3d6"], ["工業専用", "#7fa8d8"], ["工業", "#a3c4e8"]];
+  function opsUpdate(o) {
+    var box = $("sxOps"); if (!box) return;
+    var g = $("gaiyou"), trs = g ? g.querySelectorAll("tr[data-row]") : [], tot = trs.length;
+    var cnt = function (sel) { return g ? g.querySelectorAll(sel).length : 0; };
+    var miss = cnt("td.miss"), man = cnt(".st.man");
+    var doc = 0, open = 0;
+    Array.prototype.forEach.call(trs, function (tr) { if (tr.querySelector('.src[data-k="doc"]')) doc++; else if (tr.querySelector('.src[data-k="open"]')) open++; });
+    var pct = tot ? Math.round((tot - miss) / tot * 100) : 0;
+    var n = function (id, v, u) { var el = $(id); if (el) el.innerHTML = v + (u == null ? "<small>件</small>" : u); };
+    $("opsPct").innerHTML = tot ? pct + "<small>%</small>" : "—";
+    $("opsBar").style.width = (tot ? pct : 0) + "%";
+    $("opsCnt").textContent = tot ? "確認ずみ " + (tot - miss) + "件 ／ 全 " + tot + "項目" : "所在地を入れると始まります";
+    n("ocDocs", o ? o.nDocs : 0); n("ocDoc", doc); n("ocOpen", open); n("ocMiss", miss); n("ocMan", man);
+    n("ocKm", ST.pt && ST.km ? "半径 " + ST.km : "—", ST.pt && ST.km ? "<small>km</small>" : "");
+    box.classList.toggle("has-miss", miss > 0);
+    // 土地の形（地積測量図の座標から）
+    var sh = $("opsShape");
+    if (sh) sh.innerHTML = o && o.shp ? shapeSvg(o.shp) : '<span class="none">地積測量図を読み込むと出ます</span>';
+    // 用途地域（色は都市計画図の慣例に近い色）
+    var z = $("opsZone");
+    if (z) {
+      if (!o || !o.sv) z.innerHTML = '<span class="none">所在地を入れると出ます</span>';
+      else {
+        var nm = o.y ? o.y.name : (o.sv.kuiki ? o.sv.kuiki.name : "指定なし"), col = "#cfd6e3";
+        ZONE_COL.some(function (c) { if (nm.indexOf(c[0]) >= 0) { col = c[1]; return true; } return false; });
+        z.innerHTML = '<div class="zn"><i style="background:' + col + '"></i><b>' + esc(nm) + "</b></div>" +
+          (o.y && (o.y.kenpei > 0 || o.y.youseki > 0) ? '<div class="zr"><div><span>建ぺい率</span><b>' + (o.y.kenpei > 0 ? o.y.kenpei : "—") + "<small>%</small></b></div><div><span>容積率</span><b>" + (o.y.youseki > 0 ? o.y.youseki : "—") + "<small>%</small></b></div></div>" : '<p class="zs">' + (isChosei() ? "建築は許可の内容による" : "用途地域の指定なし") + "</p>");
+      }
+    }
+  }
+  // 上の帯の小さな地図（7代目）：調べている地点を真ん中に、座標を等幅で出す。動かせない飾りの地図（押すと周辺の調査へ移る）
+  var MINI = null;
+  function miniMap() {
+    var box = $("sxLoc");
+    if (!box || typeof L === "undefined" || getComputedStyle(box).display === "none") return;
+    if (!ST.pt) { box.classList.remove("on"); return; }
+    box.classList.add("on");
+    if (!MINI) {
+      MINI = L.map("sxLocMap", { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, tap: false });
+      L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", { maxZoom: 19, maxNativeZoom: 18 }).addTo(MINI);
+    }
+    MINI.invalidateSize();
+    MINI.setView([ST.pt.lat, ST.pt.lng], 16, { animate: false });
+    $("sxLocXY").textContent = ST.pt.lat.toFixed(5) + ", " + ST.pt.lng.toFixed(5);
+  }
   function stepsUpdate(nMiss) {   // 上の進み具合と、スマホの下の帯の数
+    try { miniMap(); } catch (e) {}
     var set = function (id, t) { var el = $(id); if (el) el.textContent = t; };
     var li = function (k, on, warn) { var el = document.querySelector('#sxSteps [data-step="' + k + '"]'); if (el) { el.classList.toggle("done", !!on); el.classList.toggle("todo", !!warn); } };
     set("stAddr", ST.pt ? townOf(ST.pt.label) || ST.pt.label : "未入力"); li("addr", !!ST.pt, !ST.pt);
@@ -1068,7 +1125,7 @@
   function renderGaiyou() {
     var docs = parcelDocs(), has = docs.length > 0, m = has ? X.merge(docs) : {}, ps = has ? parcels() : [];
     var sum = T.summary(ps), lands = ps.filter(function (p) { return p.kind === "land"; }), hon = lands.filter(function (p) { return p.role === "本地"; }), bldgs = ps.filter(function (p) { return p.kind === "bldg"; });
-    if (!ST.pt && !has) { $("gaiyou").innerHTML = '<div class="empty">所在地を入力するか、物件資料を読み込むと表示します。</div>'; stepsUpdate(0); return; }
+    if (!ST.pt && !has) { $("gaiyou").innerHTML = '<div class="empty">所在地を入力するか、物件資料を読み込むと表示します。</div>'; stepsUpdate(0); try { opsUpdate(null); } catch (e) {} return; }
     var first = function (k) { return m[k] && m[k].length ? m[k][0] : null; };
     var src = function (x) { return x ? '<span class="src">' + esc(typeName(x.type)) + "：" + esc(x.docName) + (m[x.k] && m[x.k].length > 1 ? "（資料により記載が異なります。「面積」で照合）" : "") + "</span>" : ""; };
     var fv = function (k, unit) { var x = first(k); if (!x) return null; x.k = k; return esc(x.value) + (unit && !isNaN(parseFloat(x.value)) ? unit : "") + src(x); };
@@ -1140,6 +1197,8 @@
     var nMiss = rows.filter(function (r) { return !r.hide && r.v && r.v.miss; }).length, nMan = rows.filter(function (r) { return r.v && r.v.man; }).length;
     h += '<p class="muted small">' + (has ? "読み込んだ資料 " + docs.length + "件と" : "物件資料は未読込です。") + "所在地の都市計画データから作成しています。" + (nMan ? "手入力 " + nMan + "件。" : "") + (nMiss ? "未確認の項目（" + nMiss + "件）は、資料を読み込むか、原本・現地で確認して入力してください。" : "") + "</p>";
     $("gaiyou").innerHTML = h;
+    srcKinds($("gaiyou"));
+    try { opsUpdate({ shp: shp, y: y, sv: sv, nDocs: docs.length }); } catch (e) {}
     if ($("manCount")) $("manCount").textContent = nMiss ? "未確認 " + nMiss + "件" : "すべて確認ずみ";
     stepsUpdate(nMiss);
     var R = {}; rows.forEach(function (r) { if (!r.grp) R[r.k] = r.v; });

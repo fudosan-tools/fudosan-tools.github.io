@@ -1,20 +1,21 @@
 /* 査定β版の画面の小さな仕組み（5代目・2026-12-05）
-   1) 明るい／暗いの切りかえ（右上のボタン。この端末に保存。はじめは暗い）
+   1) 明るい／暗いの切りかえ（右上のボタン。押したときだけこの端末に保存。はじめは明るい＝2026-12-10 SHUさん「明るいのがデフォルト」。
+      前は開くたびに保存していて全員に「暗い」が残っているので、鍵の名前を theme2 に変えた）
    2) スマホで横に長い表を「1行＝1枚」に組みかえるため、各セルに列の名前（data-l）を写す（見た目は satei.css）
    3) 印刷のときは、折りたたんだ一覧（ほかのバス停など）を開いてから印刷する */
 (function () {
   "use strict";
-  var KEY = "fudosanSatei.theme", root = document.documentElement;
-  function setTheme(t) {
+  var KEY = "fudosanSatei.theme2", root = document.documentElement;
+  function setTheme(t, save) {
     root.dataset.theme = t;
-    try { localStorage.setItem(KEY, t); } catch (e) {}
+    if (save) try { localStorage.setItem(KEY, t); } catch (e) {}
     var txt = document.getElementById("themeTxt"), btn = document.getElementById("themeBtn");
     if (txt) txt.textContent = t === "light" ? "ライト" : "ダーク";
     if (btn) btn.title = t === "light" ? "暗い画面にする" : "明るい画面にする";
   }
-  setTheme(root.dataset.theme === "light" ? "light" : "dark");
+  setTheme(root.dataset.theme === "dark" ? "dark" : "light");
   var btn = document.getElementById("themeBtn");
-  if (btn) btn.addEventListener("click", function () { setTheme(root.dataset.theme === "light" ? "dark" : "light"); });
+  if (btn) btn.addEventListener("click", function () { setTheme(root.dataset.theme === "light" ? "dark" : "light", true); });
 
   // 見出しの文字（小さな説明 .s は除く）
   function headText(th) {
