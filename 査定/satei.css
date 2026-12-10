@@ -981,3 +981,125 @@ table.gs-t col.a { width: 28mm; }
 }
 @media screen { .sx .gs-sheet table.gs-t td, .sx .gs-sheet .gs-price, .sx .gs-sheet .gs-notes, .sx .gs-sheet .gs-obi .taiyo, .sx .gs-sheet .gs-obi .co { cursor: pointer; } .sx .gs-sheet table.gs-t td:hover, .sx .gs-sheet .gs-price:hover, .sx .gs-sheet .gs-notes:hover { background: #eef6ff !important; } }
 @media print { .sx table.gaiyou td .mh { font-size: 7.4pt; color: #6b5a3a; } .sx #blkItems > p.muted { font-size: 6.8pt; } }
+/* 進み具合（上）と、スマホの下の帯 */
+.sx-steps { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 10px 0 0; padding: 0; counter-reset: st; }
+.sx-steps li { counter-increment: st; min-width: 0; }
+.sx-steps a { display: flex; flex-direction: column; gap: 1px; height: 100%; box-sizing: border-box; padding: 7px 10px 7px 34px; position: relative; border: 1px solid var(--rule-strong); border-radius: 8px; color: var(--ink); text-decoration: none; background: var(--sheet); }
+.sx-steps a::before { content: counter(st); position: absolute; left: 9px; top: 9px; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--muted); color: var(--muted); font: 700 11px/15px var(--num); text-align: center; box-sizing: border-box; }
+.sx-steps b { font-size: 12px; font-weight: 700; color: var(--muted); }
+.sx-steps span { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx-steps li.done a::before { content: "✓"; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.sx-steps li.todo a { border-color: var(--caution); }
+.sx-steps li.todo a::before { border-color: var(--caution); color: var(--caution); }
+.sx-steps li.todo span { color: var(--caution); }
+.sx-dock { display: none; }
+@media screen and (max-width: 640px) {
+  .sx-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sx-steps li[data-step="print"] { display: none; }
+  .sx-steps li[data-step="man"] { grid-column: 1 / -1; }
+  .sx-dock { display: grid; grid-template-columns: repeat(3, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 2500; background: var(--sheet); border-top: 1px solid var(--rule-strong); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+  .sx-dock > * { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; font-size: 11px; font-weight: 600; color: var(--ink); text-decoration: none; cursor: pointer; position: relative; }
+  .sx-dock b { position: absolute; top: 0; left: calc(50% + 6px); min-width: 18px; height: 18px; border-radius: 9px; background: var(--caution); color: #fff; font: 700 11px/18px var(--num); text-align: center; padding: 0 4px; box-sizing: border-box; }
+  .sx-dock b:empty { display: none; }
+  body.sx { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+}
+@media print { .sx-steps, .sx-dock { display: none !important; } }
+/* 読み取れる項目の無い資料はまとめて1行（画面は名前を折りたたみで、印刷は件数だけ） */
+.doc-empty-sum { margin: 10px 0 4px; font-size: 13px; color: var(--ink-2); }
+.doc-empty summary { cursor: pointer; font-size: 13px; color: var(--accent); }
+.doc-empty ul { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
+.doc-empty li { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 0; border-bottom: 1px solid var(--rule); }
+.doc-empty li .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-empty li select { font-size: 12.5px; }
+/* 印刷では、中身の無い章（資料・面積・権利・形状が未読込）を出さない */
+@media print {
+  .sx .blk:has(#docs > .empty), .sx .blk:has(#area > .empty), .sx .blk:has(#rights > .empty), .sx .blk:has(#shape > .empty) { display: none !important; }
+  .doc-empty-sum { font-size: 7.4pt; margin: 2mm 0 0; }
+}
+
+/* ================================================================ 6代目の見た目（2026-12-10）「不動産調書」
+   SHUさん「UIがまだ見にくい。もっと使いやすく、他と被らないデザインに。チャッピー使って良い」。
+   チャッピーの3案（案A 不動産調書／案B 測量設計室／案C 現地調査手帳）から、案Aの色と書体を土台にし、案Cの「進み具合・あと何件」を上に足した。
+   - 色：生成りの紙＋墨の字＋朱色1色（登記簿・重要事項説明書・朱印の連想。開発者向けの道具に多い紺×緑と被らない）
+   - 書体：章の見出しだけ明朝、本文・数字・ボタンは角ゴシック
+   - 章の番号は朱の四角、章は書類のような細い罫と小さな角
+   - 暗い表示は「墨の地に朱」。印刷は白いまま（この下の @media print は触らない） */
+body.sx { --mincho: "Hiragino Mincho ProN", "Hiragino Mincho Pro", "Yu Mincho", "YuMincho", "Noto Serif JP", serif; --font-head: var(--mincho); }
+@media screen {   /* 色は画面だけ（印刷は上の @media print の白い色のまま） */
+body.sx {
+  --bg: #171512; --paper: #171512;
+  --sheet: #201d19; --sub: #28241f; --head: #28241f; --glass: #201d19; --glass-line: #3a352e;
+  --ink: #efe9de; --ink-2: #cfc6b6; --muted: #a2998a; --faint: #6f685d;
+  --rule: #332f29; --rule-strong: #4a443b;
+  --accent: #e07a62; --accent-2: #e07a62; --accent-ink: #1b1714;
+  --accent-weak: rgba(224, 122, 98, .12); --accent-mid: rgba(224, 122, 98, .42);
+  --emerald: #e07a62; --emerald-weak: rgba(224, 122, 98, .12);
+  --ok: #9cc3a6; --ok-dot: #7fae8b; --ok-weak: rgba(127, 174, 139, .10);
+  --caution: #e3ac5c; --caution-dot: #d9963a; --caution-weak: rgba(217, 150, 58, .12);
+  --alert: #f08a7e; --alert-dot: #e2604f; --alert-weak: rgba(226, 96, 79, .12);
+  --satei: #e07a62; --track: #3a352e;
+}
+html:has(body.sx) { background: #171512; }
+}
+@media screen {
+  html[data-theme="light"]:has(body.sx) { background: #f5f2eb; }
+  html[data-theme="light"] body.sx {
+    --bg: #f5f2eb; --paper: #f5f2eb;
+    --sheet: #ffffff; --sub: #f8f5ef; --head: #f3efe6; --glass: #ffffff; --glass-line: #ddd6ca;
+    --ink: #252521; --ink-2: #47443e; --muted: #77726a; --faint: #a39d93;
+    --rule: #e6e0d5; --rule-strong: #d8d2c7;
+    --accent: #963e32; --accent-2: #963e32; --accent-ink: #ffffff;
+    --accent-weak: rgba(150, 62, 50, .07); --accent-mid: rgba(150, 62, 50, .35);
+    --emerald: #963e32; --emerald-weak: rgba(150, 62, 50, .07);
+    --ok: #3d6b4c; --ok-dot: #4f8460; --ok-weak: #eef4ef;
+    --caution: #a36a22; --caution-dot: #c27f27; --caution-weak: #fbf3e6;
+    --alert: #b42318; --alert-dot: #d0392c; --alert-weak: #fcecea;
+    --satei: #963e32; --track: #e8e2d7;
+    --shadow: 0 1px 0 rgba(37, 37, 33, .04);
+  }
+}
+/* 題名の帯 */
+.sx-hero h1 { font-family: var(--mincho); font-size: 21px; font-weight: 600; letter-spacing: .06em; }
+.sx-hero h1 .beta { font-family: var(--font); border-radius: 2px; }
+.sx-hero .logo { color: var(--accent); }
+.sx-hero { border-bottom: 2px solid var(--ink); }
+html[data-theme="light"] .sx-hero { background: #fbf9f4; }
+/* 章：書類の罫と小さな角、番号は朱の四角 */
+.sx .blk { border-radius: 3px; border-color: var(--rule-strong); }
+.sx h2 { font-family: var(--mincho); font-weight: 600; font-size: 20px; letter-spacing: .06em; gap: 12px; align-items: center; border-bottom: 1px solid var(--rule-strong); }
+.sx h2 .no { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 28px; padding: 0 7px; box-sizing: border-box; background: var(--accent); color: var(--accent-ink); font: 700 14px/1 var(--num); letter-spacing: 0; border-radius: 0; }
+.sx h3, .sx h3.rent-h { font-family: var(--font); }
+.sx h3:not(.rent-h) { padding-left: 10px; border-left: 3px solid var(--accent); line-height: 1.4; }
+.part { border-bottom: 2px solid var(--ink); }
+.part-no { width: 40px; height: 40px; border-radius: 0; background: var(--accent); color: var(--accent-ink); font: 700 19px/1 var(--num); }
+.sx .part h2.part-t { font-family: var(--mincho); font-size: 24px; font-weight: 600; letter-spacing: .1em; }
+/* 目次 */
+.rail a.on { color: var(--accent); }
+.rail-g { font-family: var(--mincho); font-size: 12.5px; color: var(--ink-2); letter-spacing: .08em; }
+/* 入力欄・ボタン：角を小さく */
+.sx-search .bar { border-radius: 4px; }
+.sx-search .btn.primary, .sx .btn, .theme-btn, .sx-steps a { border-radius: 3px; }
+.sx .btn.primary { letter-spacing: .04em; }
+.sx-steps a { background: var(--sheet); }
+.sx-steps li.done a::before { border-radius: 0; }
+.sx-steps a::before { border-radius: 0; }
+/* 表：見出しの列は生成り */
+.sx .tablewrap { border-radius: 3px; border-color: var(--rule-strong); }
+.sx table.gaiyou th, .sx .kv th { background: var(--head); color: var(--ink-2); font-weight: 600; }
+.sx table.gaiyou td .st { border-radius: 2px; border: 1px solid currentColor; background: none !important; }
+.sx table.gaiyou td .fix { color: var(--accent); }
+/* 主要指標の数字 */
+.summary { border-radius: 3px; border-color: var(--rule-strong); }
+/* 概要書を押すときの色（紙は白のまま） */
+@media screen { .sx .gs-sheet table.gs-t td:hover, .sx .gs-sheet .gs-price:hover, .sx .gs-sheet .gs-notes:hover { background: #fbefeb !important; } .sx .gs-sheet td[data-ed]:hover { outline-color: #963e32; } }
+.ed-box { border-radius: 4px; }
+.ed-box h3 { font-family: var(--mincho); font-weight: 600; border: 0; padding: 0; }
+.sx-dock { border-top: 2px solid var(--ink); }
+@media screen and (max-width: 640px) { .sx h2 { font-size: 18px; } .sx .part h2.part-t { font-size: 20px; } .part-no { width: 34px; height: 34px; font-size: 16px; } .ed-box { border-radius: 8px 8px 0 0; } }
+@media print {
+  .sx h2 .no { background: none !important; color: #963e32 !important; min-width: 0; height: auto; padding: 0; }
+  .part-no { background: #963e32 !important; color: #fff !important; }
+  .sx h3:not(.rent-h) { border-left-color: #963e32; }
+  .sx table.gaiyou td .st { border: 0; }
+}
+.rail a i { width: auto; min-width: 2.3em; white-space: nowrap; flex: none; }

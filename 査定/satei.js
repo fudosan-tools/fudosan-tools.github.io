@@ -750,12 +750,24 @@
   function renderDocs() {
     if ($("docCountTop")) { $("docCountTop").textContent = ST.docs.length; $("docLinkTop").classList.toggle("zero", !ST.docs.length); }   // 上の入力欄にも件数を出す
     if (!ST.docs.length) { $("docs").innerHTML = '<div class="empty">まだ資料がありません。</div>'; renderAll(); return; }
-    var h = '<div class="tablewrap"><table class="doclist left"><thead><tr><th>資料</th><th>種類（変更可）</th><th>読み取った主な項目</th><th></th></tr></thead><tbody>';
-    ST.docs.forEach(function (d) {
-      h += "<tr><td>" + esc(d.name) + (d.ocr ? '<span class="s">画像から読み取り。数値は原本と照合してください</span>' : "") + (d.note && !d.ocr ? '<span class="s">' + esc(d.note) + "</span>" : "") + '</td><td><select data-type="' + d.id + '">' +
-        TYPE_OPTS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === d.type ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></td><td>" + docSummary(d) + '</td><td><button type="button" class="del" data-del="' + d.id + '">削除</button></td></tr>';
-    });
-    $("docs").innerHTML = h + "</tbody></table></div>";
+    // 読み取れる項目が無かった資料（写真・文字の無い画像など）は1件ずつ並べない（2026-12-10 SHUさん「こういうの絶対いらないじゃん」：印刷で写真40件の空の行が2ページ続いた）
+    var sel = function (d) { return '<select data-type="' + d.id + '" aria-label="' + esc(d.name) + 'の種類">' + TYPE_OPTS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === d.type ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select>"; };
+    var useful = [], empty = [];
+    ST.docs.forEach(function (d) { var sm = docSummary(d); (sm.indexOf("読み取れた項目がありません") >= 0 ? empty : useful).push({ d: d, sm: sm }); });
+    var h = "";
+    if (useful.length) {
+      h += '<div class="tablewrap"><table class="doclist left"><thead><tr><th>資料</th><th>種類（変更可）</th><th>読み取った主な項目</th><th></th></tr></thead><tbody>';
+      useful.forEach(function (o) { var d = o.d;
+        h += "<tr><td>" + esc(d.name) + (d.ocr ? '<span class="s">画像から読み取り。数値は原本と照合してください</span>' : "") + (d.note && !d.ocr ? '<span class="s">' + esc(d.note) + "</span>" : "") + "</td><td>" + sel(d) + "</td><td>" + o.sm + '</td><td><button type="button" class="del" data-del="' + d.id + '">削除</button></td></tr>'; });
+      h += "</tbody></table></div>";
+    } else h += '<p class="note caution small">読み込んだ資料から、読み取れた項目がありません。謄本・測量図などは、文字の入ったPDFか、明るくまっすぐ撮った写真で読み込んでください。</p>';
+    if (empty.length) {
+      h += '<p class="doc-empty-sum">ほかに、読み取れる項目が無かった資料が <b>' + empty.length + "件</b> あります（写真・文字の無い画像など）。" + '<span class="no-print">謄本などの写真が入っているときは、種類を選び直すと読み直します。</span></p>' +
+        '<details class="doc-empty no-print"><summary>' + empty.length + "件の名前を見る・種類を選び直す</summary><ul>" +
+        empty.map(function (o) { return '<li><span class="nm">' + esc(o.d.name) + "</span>" + sel(o.d) + '<button type="button" class="del" data-del="' + o.d.id + '">削除</button></li>'; }).join("") +
+        '</ul><p><button type="button" class="btn" data-delempty>この' + empty.length + "件をまとめて一覧から外す</button></p></details>";
+    }
+    $("docs").innerHTML = h;
     renderAll();
   }
   $("docs").addEventListener("change", function (e) {
@@ -764,6 +776,11 @@
     d.forced = e.target.value; analyzeDoc(d, d.forced); save(); renderDocs();
   });
   $("docs").addEventListener("click", function (e) {
+    if (e.target.closest("[data-delempty]")) {   // 読み取れる項目の無い資料をまとめて外す（ファイルそのものは消えない）
+      var keep = ST.docs.filter(function (d) { return docSummary(d).indexOf("読み取れた項目がありません") < 0; }), n = ST.docs.length - keep.length;
+      if (!n || !confirm("読み取れる項目が無かった資料 " + n + "件を一覧から外します（元のファイルは消えません）。よろしいですか？")) return;
+      ST.docs.forEach(function (d) { if (keep.indexOf(d) < 0) delete PREVIEW[d.id]; }); ST.docs = keep; save(); renderDocs(); return;
+    }
     var id = e.target.getAttribute("data-del"); if (!id) return;
     ST.docs = ST.docs.filter(function (x) { return x.id !== id; }); delete PREVIEW[id]; save(); renderDocs();
   });
@@ -1039,10 +1056,19 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-gs="' + key + '"]'), function (el) { el.value = val; });
     save(); renderGaiyou();
   }
+  function stepsUpdate(nMiss) {   // 上の進み具合と、スマホの下の帯の数
+    var set = function (id, t) { var el = $(id); if (el) el.textContent = t; };
+    var li = function (k, on, warn) { var el = document.querySelector('#sxSteps [data-step="' + k + '"]'); if (el) { el.classList.toggle("done", !!on); el.classList.toggle("todo", !!warn); } };
+    set("stAddr", ST.pt ? townOf(ST.pt.label) || ST.pt.label : "未入力"); li("addr", !!ST.pt, !ST.pt);
+    set("stDocs", ST.docs.length + "件"); li("docs", ST.docs.length > 0, false);
+    var any = !!ST.pt || ST.docs.length > 0;
+    set("stMan", !any ? "—" : nMiss ? "あと" + nMiss + "件" : "すべて確認ずみ"); li("man", any && !nMiss, any && nMiss > 0);
+    set("dockManN", any && nMiss ? nMiss : "");
+  }
   function renderGaiyou() {
     var docs = parcelDocs(), has = docs.length > 0, m = has ? X.merge(docs) : {}, ps = has ? parcels() : [];
     var sum = T.summary(ps), lands = ps.filter(function (p) { return p.kind === "land"; }), hon = lands.filter(function (p) { return p.role === "本地"; }), bldgs = ps.filter(function (p) { return p.kind === "bldg"; });
-    if (!ST.pt && !has) { $("gaiyou").innerHTML = '<div class="empty">所在地を入力するか、物件資料を読み込むと表示します。</div>'; return; }
+    if (!ST.pt && !has) { $("gaiyou").innerHTML = '<div class="empty">所在地を入力するか、物件資料を読み込むと表示します。</div>'; stepsUpdate(0); return; }
     var first = function (k) { return m[k] && m[k].length ? m[k][0] : null; };
     var src = function (x) { return x ? '<span class="src">' + esc(typeName(x.type)) + "：" + esc(x.docName) + (m[x.k] && m[x.k].length > 1 ? "（資料により記載が異なります。「面積」で照合）" : "") + "</span>" : ""; };
     var fv = function (k, unit) { var x = first(k); if (!x) return null; x.k = k; return esc(x.value) + (unit && !isNaN(parseFloat(x.value)) ? unit : "") + src(x); };
@@ -1115,6 +1141,7 @@
     h += '<p class="muted small">' + (has ? "読み込んだ資料 " + docs.length + "件と" : "物件資料は未読込です。") + "所在地の都市計画データから作成しています。" + (nMan ? "手入力 " + nMan + "件。" : "") + (nMiss ? "未確認の項目（" + nMiss + "件）は、資料を読み込むか、原本・現地で確認して入力してください。" : "") + "</p>";
     $("gaiyou").innerHTML = h;
     if ($("manCount")) $("manCount").textContent = nMiss ? "未確認 " + nMiss + "件" : "すべて確認ずみ";
+    stepsUpdate(nMiss);
     var R = {}; rows.forEach(function (r) { if (!r.grp) R[r.k] = r.v; });
     renderSheet(R, { hon: hon, lands: lands, bldgs: bldgs, sum: sum, sv: sv, y: y, shp: shp, nDocs: docs.length, addr: ST.pt ? ST.pt.label : first("address") ? first("address").value : "" });
     var d = new Date(), ds = d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日";
