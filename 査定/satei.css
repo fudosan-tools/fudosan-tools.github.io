@@ -1205,8 +1205,8 @@ html[data-theme="light"] body.sx {
 .sx .btn, .sx-steps a { border-radius: 8px; }
 /* 値の出どころの札（画面だけ）：資料をAIで読んだ値／公開データの値 */
 .sx #gaiyou .src[data-k]::before { display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 4px; font: 600 10.5px/1.6 var(--font); letter-spacing: .02em; vertical-align: 1px; }
-.sx #gaiyou .src[data-k="doc"]::before { content: "AI読み取り"; color: var(--accent); background: var(--accent-weak); border: 1px solid var(--accent-mid); }
-.sx #gaiyou .src[data-k="open"]::before { content: "公開データ"; color: var(--ink-2); background: var(--sub); border: 1px solid var(--rule-strong); }
+.sx #gaiyou .src[data-k="doc"]::before { content: "AI読取"; color: var(--accent); background: var(--accent-weak); border: 1px solid var(--accent-mid); }
+.sx #gaiyou .src[data-k="open"]::before { content: "公的データ"; color: var(--ink-2); background: var(--sub); border: 1px solid var(--rule-strong); }
 /* 概要書の台と、押すときの色 */
 .gs-stage { border-radius: 10px; border-color: var(--rule); }
 .sx .gs-sheet table.gs-t td:hover, .sx .gs-sheet .gs-price:hover, .sx .gs-sheet .gs-notes:hover { background: #eef0fd !important; }

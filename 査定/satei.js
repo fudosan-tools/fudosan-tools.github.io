@@ -1078,17 +1078,17 @@
     var n = function (id, v, u) { var el = $(id); if (el) el.innerHTML = v + (u == null ? "<small>件</small>" : u); };
     $("opsPct").innerHTML = tot ? pct + "<small>%</small>" : "—";
     $("opsBar").style.width = (tot ? pct : 0) + "%";
-    $("opsCnt").textContent = tot ? "確認ずみ " + (tot - miss) + "件 ／ 全 " + tot + "項目" : "所在地を入れると始まります";
+    $("opsCnt").textContent = tot ? "確認済 " + (tot - miss) + " ／ " + tot + "項目" : "所在地を入力してください";
     n("ocDocs", o ? o.nDocs : 0); n("ocDoc", doc); n("ocOpen", open); n("ocMiss", miss); n("ocMan", man);
     n("ocKm", ST.pt && ST.km ? "半径 " + ST.km : "—", ST.pt && ST.km ? "<small>km</small>" : "");
     box.classList.toggle("has-miss", miss > 0);
     // 土地の形（地積測量図の座標から）
     var sh = $("opsShape");
-    if (sh) sh.innerHTML = o && o.shp ? shapeSvg(o.shp) : '<span class="none">地積測量図を読み込むと出ます</span>';
+    if (sh) sh.innerHTML = o && o.shp ? shapeSvg(o.shp) : '<span class="none">地積測量図の読込後に表示</span>';
     // 用途地域（色は都市計画図の慣例に近い色）
     var z = $("opsZone");
     if (z) {
-      if (!o || !o.sv) z.innerHTML = '<span class="none">所在地を入れると出ます</span>';
+      if (!o || !o.sv) z.innerHTML = '<span class="none">所在地の入力後に表示</span>';
       else {
         var nm = o.y ? o.y.name : (o.sv.kuiki ? o.sv.kuiki.name : "指定なし"), col = "#cfd6e3";
         ZONE_COL.some(function (c) { if (nm.indexOf(c[0]) >= 0) { col = c[1]; return true; } return false; });
@@ -1119,7 +1119,7 @@
     set("stAddr", ST.pt ? townOf(ST.pt.label) || ST.pt.label : "未入力"); li("addr", !!ST.pt, !ST.pt);
     set("stDocs", ST.docs.length + "件"); li("docs", ST.docs.length > 0, false);
     var any = !!ST.pt || ST.docs.length > 0;
-    set("stMan", !any ? "—" : nMiss ? "あと" + nMiss + "件" : "すべて確認ずみ"); li("man", any && !nMiss, any && nMiss > 0);
+    set("stMan", !any ? "—" : nMiss ? nMiss + "件" : "確認完了"); li("man", any && !nMiss, any && nMiss > 0);
     set("dockManN", any && nMiss ? nMiss : "");
   }
   function renderGaiyou() {
@@ -1199,7 +1199,7 @@
     $("gaiyou").innerHTML = h;
     srcKinds($("gaiyou"));
     try { opsUpdate({ shp: shp, y: y, sv: sv, nDocs: docs.length }); } catch (e) {}
-    if ($("manCount")) $("manCount").textContent = nMiss ? "未確認 " + nMiss + "件" : "すべて確認ずみ";
+    if ($("manCount")) $("manCount").textContent = nMiss ? "未確認 " + nMiss + "件" : "確認完了";
     stepsUpdate(nMiss);
     var R = {}; rows.forEach(function (r) { if (!r.grp) R[r.k] = r.v; });
     renderSheet(R, { hon: hon, lands: lands, bldgs: bldgs, sum: sum, sv: sv, y: y, shp: shp, nDocs: docs.length, addr: ST.pt ? ST.pt.label : first("address") ? first("address").value : "" });
@@ -1322,7 +1322,7 @@
     $("tChips").innerHTML = chips.join("");
     if (SUMMARY.nRows) {
       var got = SUMMARY.nRows - SUMMARY.nMiss, pc = Math.round(got / SUMMARY.nRows * 100);
-      $("tCov").innerHTML = '<div class="cov-h"><span>情報のそろい具合</span><b class="mono">' + pc + '<small>%</small></b></div><div class="cov-bar"><i style="width:' + pc + '%"></i></div>' +
+      $("tCov").innerHTML = '<div class="cov-h"><span>項目の充足率</span><b class="mono">' + pc + '<small>%</small></b></div><div class="cov-bar"><i style="width:' + pc + '%"></i></div>' +
         '<div class="cov-n"><span><b class="mono">' + got + "</b> 項目 取得</span><span><b class=\"mono warn\">" + SUMMARY.nMiss + "</b> 項目 確認待ち</span><span>物件資料 <b class=\"mono\">" + (SUMMARY.nDocs || 0) + "</b> 件</span></div>";
     } else $("tCov").innerHTML = "";
   }
@@ -1465,7 +1465,7 @@
   $("driveBtn").addEventListener("click", async function () {
     var btn = this, st = $("driveStatus"), typed = $("driveKey").value.trim(), key = typed || savedKey();
     $("driveResult").textContent = "";
-    var parsed = D.parseLinks($("driveLinks").value);
+    var parsed = D.parseLinks($("driveLinks").value); driveLast = $("driveLinks").value + "|" + (typed ? 1 : 0);
     if (!parsed.links.length) { st.textContent = "Googleドライブのリンクが見つかりません。"; return; }
     if (!key) { st.textContent = "Google APIキーを入力してください。"; return; }
     btn.disabled = true; driveStop = false; $("driveStop").hidden = false; $("driveStop").disabled = false;
@@ -1487,10 +1487,34 @@
       got.skipped.forEach(function (x) { driveNote("読み込まなかった資料：" + x.name + "（" + x.why + "）"); });
       bad.forEach(function (x) { driveNote("読み込めなかった資料：" + x); });
       if (got.cut) driveNote("件数が多いため、最初の" + D.MAX_FILES + "件のみ読み込みました（残り" + got.cut + "件）");
-      st.textContent = added ? added + "件を読み込みました。" : "新しく読み込んだ資料はありません。";
+      // 全部のリンクが開けなかったときは、その理由を上の段にも出す（「新しく読み込んだ資料はありません」だけだと、何が悪いか分からない）
+      st.textContent = added ? added + "件を読み込みました。" : got.errors.length && !got.files.length ? "読み込めませんでした：" + got.errors[0].message : "新しく読み込んだ資料はありません。";
     } catch (e) { st.textContent = "読み込めませんでした：" + (e && e.message || e); }
     finally { btn.disabled = false; $("driveStop").hidden = true; }
   });
+
+  // 貼り付けたら、そのまま読み込みを始める（2026-12-11 SHUさん「ドライブ貼り付けても反応ありません」。
+  // 前は下の「リンクから読み込む」を押すまで何も起きなかった）。キーが無いときは、キーの欄へ案内する。
+  var driveLast = "", driveTimer = 0;
+  function driveAuto() {
+    clearTimeout(driveTimer);
+    driveTimer = setTimeout(function () {
+      var txt = $("driveLinks").value, st = $("driveStatus");
+      if (!D.parseLinks(txt).links.length || $("driveBtn").disabled) return;
+      if (!$("driveKey").value.trim() && !savedKey()) {
+        st.textContent = "この端末にAPIキーが保存されていません。下の欄にキーを貼り付けると、読み込みを始めます。";
+        $("driveKeyInput").hidden = false; try { $("driveKey").focus({ preventScroll: true }); } catch (e) {}
+        return;
+      }
+      var sig = txt + "|" + ($("driveKey").value.trim() ? 1 : 0);
+      if (sig === driveLast) return; driveLast = sig;
+      $("driveBtn").click();
+    }, 250);
+  }
+  $("driveLinks").addEventListener("paste", driveAuto);
+  $("driveLinks").addEventListener("input", driveAuto);
+  $("driveKey").addEventListener("paste", driveAuto);
+  $("driveKey").addEventListener("input", function () { if (this.value.trim().length >= 30) driveAuto(); });
 
   // ---------------------------------------------------------------- 消去・はじめ
   // 左の目次：いま見ている項目に印（画面だけ）
@@ -1510,6 +1534,6 @@
   msg("所在地を入力してください。");
   var qp = new URLSearchParams(location.search).get("q");
   if (qp) { $("q").value = qp; search(qp); }
-  else if (ST.pt) { $("q").value = ST.q || ""; msg("前回の査定地点を表示しています：" + ST.pt.label); drawPin(); fitRing(); run(); }
+  else if (ST.pt) { $("q").value = ST.q || ""; msg("前回の査定地点：" + ST.pt.label); drawPin(); fitRing(); run(); }
   renderDocs();
 })();

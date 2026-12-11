@@ -118,7 +118,7 @@
   table.gaiyou tr.grp th { background: var(--sheet, #f3f1ec); color: var(--ink); font-weight: 700; text-align: left; letter-spacing: .05em; }
   /* 見た目の作り・印刷（レポートの形）は satei.css */
 </style>
-<link rel="stylesheet" href="satei.css?v=20261210n">
+<link rel="stylesheet" href="satei.css?v=20261211a">
 </head>
 <body class="sx">
 <nav class="toolnav" data-current="satei"></nav>
@@ -128,7 +128,7 @@
       <div class="logo" aria-hidden="true"><svg viewBox="0 0 40 40" width="40" height="40"><path class="lg-lot" d="M3 27 L20 18.5 L37 27 L20 35.5 Z" fill="none" stroke-width="1.4" stroke-linejoin="round"/><path class="lg-bld" d="M11 25 L20 20.5 L29 25 L20 29.5 Z M11 25 V13 L20 8.5 L29 13 V25 M20 29.5 V17.5 M11 13 L20 17.5 L29 13" fill="none" stroke-width="1.6" stroke-linejoin="round"/><g class="lg-pt"><circle cx="3" cy="27" r="2"/><circle cx="20" cy="18.5" r="2"/><circle cx="37" cy="27" r="2"/><circle cx="20" cy="35.5" r="2"/></g></svg></div>
       <div>
         <div class="eyebrow"><span class="code">PROPERTY INTELLIGENCE</span><span class="beta">β版</span></div>
-        <h1>査定β版<span class="h1-sub">資料のAI読み取り × 公開データの物件調査</span></h1>
+        <h1>査定β版<span class="h1-sub">物件資料のAI読取と公的データによる調査</span></h1>
       </div>
     </div>
     <section class="sx-search no-print" aria-label="所在地で検索">
@@ -155,8 +155,8 @@
       <ol class="sx-steps" id="sxSteps" aria-label="進み具合">
         <li data-step="addr"><a href="#s0"><b>所在地</b><span id="stAddr">未入力</span></a></li>
         <li data-step="docs"><a href="#s4"><b>物件資料</b><span id="stDocs">0件</span></a></li>
-        <li data-step="man"><a href="#sI"><b>未確認の項目</b><span id="stMan">—</span></a></li>
-        <li data-step="print"><a href="#s0" data-sxprint="all"><b>PDF・印刷</b><span>概要書と調査資料</span></a></li>
+        <li data-step="man"><a href="#sI"><b>未確認項目</b><span id="stMan">—</span></a></li>
+        <li data-step="print"><a href="#s0" data-sxprint="all"><b>PDF・印刷</b><span>物件概要書・調査資料</span></a></li>
       </ol>
       <p class="status sx-fstat" id="fileStatusTop" aria-live="polite"></p>
     </section>
@@ -180,24 +180,24 @@
 </aside>
 <main class="page">
   <!-- AI調査の概要（7代目・2026-12-10。画面だけ）：AIが資料から読んだ項目・公開データで取った項目・確認待ちの数と、地点の地図・土地の形・用途地域 -->
-  <section class="ops no-print" id="sxOps" aria-label="AI調査の概要">
+  <section class="ops no-print" id="sxOps" aria-label="調査状況">
     <div class="ops-l">
       <div class="ops-h">
         <span class="ops-ic" aria-hidden="true"><svg viewBox="0 0 32 32" width="30" height="30"><rect x="8" y="8" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4v4M16 4v4M20 4v4M12 24v4M16 24v4M20 24v4M4 12h4M4 16h4M4 20h4M24 12h4M24 16h4M24 20h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><text x="16" y="19.6" text-anchor="middle" font-size="8.5" font-weight="700" fill="currentColor" font-family="Inter, sans-serif">AI</text></svg></span>
-        <div><div class="ops-t">AI調査の概要</div><p>資料の読み取り・公開データの取得・確認・出力</p></div>
+        <div><div class="ops-t">調査状況</div><p>AI読取と公的データの取得結果</p></div>
       </div>
-      <div class="ops-prog"><span class="k">情報のそろい具合</span><b id="opsPct">—</b><i class="bar"><u id="opsBar"></u></i><span class="c" id="opsCnt">所在地を入れると始まります</span></div>
+      <div class="ops-prog"><span class="k">項目の充足率</span><b id="opsPct">—</b><i class="bar"><u id="opsBar"></u></i><span class="c" id="opsCnt">所在地を入力してください</span></div>
       <div class="ops-cards">
-        <a class="oc" href="#s4"><span class="oc-t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z M14 3v4h4 M9 12h6M9 16h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>資料のAI読み取り</span><span class="oc-s">PDF・写真から項目を読む</span><dl><div><dt>読み込んだ資料</dt><dd id="ocDocs">0<small>件</small></dd></div><div><dt>読み取れた項目</dt><dd id="ocDoc">0<small>件</small></dd></div></dl></a>
-        <a class="oc" href="#partB"><span class="oc-t"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>公開データの取得</span><span class="oc-s">都市計画・相場・交通</span><dl><div><dt>取得した項目</dt><dd id="ocOpen">0<small>件</small></dd></div><div><dt>相場の範囲</dt><dd id="ocKm">—</dd></div></dl></a>
-        <a class="oc" href="#sI"><span class="oc-t"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 12.5l2.8 2.8L16.5 9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>確認・手入力</span><span class="oc-s">読めなかった項目を入れる</span><dl><div><dt>未確認</dt><dd id="ocMiss">0<small>件</small></dd></div><div><dt>手入力</dt><dd id="ocMan">0<small>件</small></dd></div></dl></a>
-        <a class="oc" href="#s0" data-sxprint="all"><span class="oc-t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>出力</span><span class="oc-s">概要書と調査資料</span><dl><div><dt>概要書</dt><dd>A4<small> 1枚</small></dd></div><div><dt>形式</dt><dd>PDF<small>・印刷</small></dd></div></dl></a>
+        <a class="oc" href="#s4"><span class="oc-t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z M14 3v4h4 M9 12h6M9 16h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>資料のAI読取</span><span class="oc-s">PDF・画像から項目を抽出</span><dl><div><dt>読込資料</dt><dd id="ocDocs">0<small>件</small></dd></div><div><dt>抽出項目</dt><dd id="ocDoc">0<small>件</small></dd></div></dl></a>
+        <a class="oc" href="#partB"><span class="oc-t"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>公的データ</span><span class="oc-s">都市計画・相場・交通</span><dl><div><dt>取得項目</dt><dd id="ocOpen">0<small>件</small></dd></div><div><dt>相場の調査範囲</dt><dd id="ocKm">—</dd></div></dl></a>
+        <a class="oc" href="#sI"><span class="oc-t"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 12.5l2.8 2.8L16.5 9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>要確認・手入力</span><span class="oc-s">読み取れなかった項目を入力</span><dl><div><dt>未確認</dt><dd id="ocMiss">0<small>件</small></dd></div><div><dt>手入力</dt><dd id="ocMan">0<small>件</small></dd></div></dl></a>
+        <a class="oc" href="#s0" data-sxprint="all"><span class="oc-t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>出力</span><span class="oc-s">物件概要書・調査資料</span><dl><div><dt>概要書</dt><dd>A4<small> 1枚</small></dd></div><div><dt>形式</dt><dd>PDF<small>・印刷</small></dd></div></dl></a>
       </div>
     </div>
     <div class="ops-r">
-      <a class="ot sx-loc" id="sxLoc" href="#partB" aria-label="調べている地点の地図（周辺の調査へ移る）"><span class="ot-t">調査地点</span><div class="mm" id="sxLocMap"></div><span class="xh"></span><span class="ring"></span><span class="xy" id="sxLocXY"></span><span class="at">地理院タイル</span><span class="none">所在地を入れると出ます</span></a>
-      <a class="ot" href="#s7"><span class="ot-t">土地の形</span><div class="ot-b" id="opsShape"><span class="none">地積測量図を読み込むと出ます</span></div></a>
-      <a class="ot" href="#s1"><span class="ot-t">用途地域</span><div class="ot-b" id="opsZone"><span class="none">所在地を入れると出ます</span></div></a>
+      <a class="ot sx-loc" id="sxLoc" href="#partB" aria-label="調査地点の地図（周辺調査へ移動）"><span class="ot-t">調査地点</span><div class="mm" id="sxLocMap"></div><span class="xh"></span><span class="ring"></span><span class="xy" id="sxLocXY"></span><span class="at">地理院タイル</span><span class="none">所在地の入力後に表示</span></a>
+      <a class="ot" href="#s7"><span class="ot-t">土地形状</span><div class="ot-b" id="opsShape"><span class="none">地積測量図の読込後に表示</span></div></a>
+      <a class="ot" href="#s1"><span class="ot-t">用途地域</span><div class="ot-b" id="opsZone"><span class="none">所在地の入力後に表示</span></div></a>
     </div>
   </section>
   <!-- ① 物件概要書（印刷すると1ページ目） -->
@@ -220,7 +220,7 @@
   </div>
   <p class="print-head" id="printHead"></p>
   <!-- ② 物件の情報（資料と入力） -->
-  <div class="part" id="partA"><span class="part-no">2</span><div><h2 class="part-t">物件の情報</h2><p>読み込んだ資料と手入力。概要書の元になる情報です</p></div></div>
+  <div class="part" id="partA"><span class="part-no">2</span><div><h2 class="part-t">物件の情報</h2><p>読込資料と手入力の内容（物件概要書の元データ）</p></div></div>
   <section class="blk" id="blkItems">
   <h2 id="sI" data-en="ITEMS"><span class="no">2-1</span>項目の確認と入力<span class="cnt" id="manCount"></span></h2>
   <p class="small no-print">資料・公開データから読み取った値と、その出典です。<b>「未確認」の項目は、その場で手入力できます。</b>値のある項目も「直す」で上書きできます（入れた値を優先して概要書に出します）。</p>
@@ -288,7 +288,7 @@
           <li><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">認証情報のページ</a>で「認証情報を作成」→「APIキー」を選びます。</li>
           <li>アプリケーションの制限を「ウェブサイト」にして <code id="driveSite"></code> を追加します。</li>
           <li>APIの制限を「キーを制限」にして、Google Drive API だけを選んで保存します。</li>
-          <li>作成したキーを上の欄に貼り付けます（この端末・この開き方ごとに1回）。</li>
+          <li>作成したキーを上の欄に貼り付けます。保存は端末・ブラウザごとです（Safari とホーム画面のアイコンでは保存先が別のため、それぞれ1回ずつ必要です）。</li>
         </ol>
         <p class="small muted">キーはご自身で作成したものを使用し、第三者に共有しないでください。</p>
       </details>
@@ -433,7 +433,7 @@
 <script src="../マイソク/parse.js"></script>
 <script src="../物件ノート/touki.js"></script>
 <script src="../物件ノート/extract.js"></script>
-<script src="../物件ノート/drive.js"></script>
+<script src="../物件ノート/drive.js?v=20261211a"></script>
 <script src="../物件調査/survey_core.js"></script>
 <script src="../接道/setsudou.js"></script>
 <script src="../相場マップ試作/web/walkroute.js?v=20261205e"></script>
@@ -442,7 +442,7 @@
 <script src="rentan_core.js?v=20261205e"></script>
 <script src="rent_est.js?v=20261205e"></script>
 <script src="reader.js"></script>
-<script src="satei.js?v=20261210j"></script>
+<script src="satei.js?v=20261211b"></script>
 <script src="satei_ui.js?v=20261211a"></script>
 <script src="pdf_make.js?v=20261209e"></script>
 </body>

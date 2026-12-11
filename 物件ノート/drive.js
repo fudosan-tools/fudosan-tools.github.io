@@ -44,19 +44,19 @@
   // Google の返事を、使う人がすることの分かる言葉にする
   function explain(status, reason) {
     var r = String(reason || ""), kind = r.replace(/^API.KEY./, "");
-    if (status === 0) return "Googleにつながりませんでした。通信の状態を確かめてください";
-    if (kind === "HTTP_REFERRER_BLOCKED") return "鍵の「使えるサイト」に、この道具のサイトが入っていません。鍵の設定を確かめてください";
-    if (kind === "SERVICE_BLOCKED") return "鍵の「使えるAPI」に Google Drive API が入っていません。鍵の設定を確かめてください";
-    if (kind === "INVALID" || r === "keyInvalid" || r === "badRequest") return "鍵の文字が正しくないようです。貼りまちがいがないか確かめてください（作りたての鍵は、数分かかることがあります）";
-    if (r === "accessNotConfigured" || r === "SERVICE_DISABLED") return "Googleのプロジェクトで Google Drive API が有効になっていません";
-    if (r === "downloadQuotaExceeded") return "このファイルは取り出せる回数の上限に達しています。時間をおくか、持ち主に聞いてください";
-    if (r === "cannotDownloadAbusiveFile") return "Googleが危ないファイルの疑いありとしたため、取り出せません";
-    if (r === "fileNotDownloadable" || r === "cannotExportFile" || r === "exportSizeLimitExceeded") return "この形のファイルは取り出せません（大きすぎるGoogleの書類など）。PDFにしてから入れてください";
-    if (status === 404) return "見つかりません。「リンクを知っている全員」に公開されていないか、リンクがちがいます";
-    if (status === 429 || /rateLimit|userRateLimit|RATE_LIMIT/i.test(r)) return "問い合わせが多すぎると断られました。少し待ってからやり直してください";
-    if (status === 403) return "読むことを断られました。「リンクを知っている全員」に公開されているか、持ち主がダウンロードを止めていないか確かめてください";
-    if (status >= 500) return "Google側が混み合っています。少し待ってからやり直してください";
-    return "読めませんでした（" + status + "）";
+    if (status === 0) return "Googleに接続できませんでした。通信状況をご確認ください";
+    if (kind === "HTTP_REFERRER_BLOCKED") return "APIキーのウェブサイト制限に、このサイトが登録されていません。キーの設定をご確認ください";
+    if (kind === "SERVICE_BLOCKED") return "APIキーのAPI制限に Google Drive API が含まれていません。キーの設定をご確認ください";
+    if (kind === "INVALID" || r === "keyInvalid" || r === "badRequest") return "APIキーが無効です。貼り付けた内容をご確認ください（作成直後は有効になるまで数分かかる場合があります）";
+    if (r === "accessNotConfigured" || r === "SERVICE_DISABLED") return "Google Cloud のプロジェクトで Google Drive API が有効になっていません";
+    if (r === "downloadQuotaExceeded") return "このファイルはダウンロード回数の上限に達しています。時間をおくか、共有元にご確認ください";
+    if (r === "cannotDownloadAbusiveFile") return "Googleが不審なファイルと判定したため、ダウンロードできません";
+    if (r === "fileNotDownloadable" || r === "cannotExportFile" || r === "exportSizeLimitExceeded") return "この形式のファイルは取得できません（容量の大きいGoogleドキュメントなど）。PDFに変換してから読み込んでください";
+    if (status === 404) return "ファイルが見つかりません。共有設定が「リンクを知っている全員」になっているか、リンクが正しいかをご確認ください";
+    if (status === 429 || /rateLimit|userRateLimit|RATE_LIMIT/i.test(r)) return "アクセスが集中しています。しばらくしてから再度お試しください";
+    if (status === 403) return "アクセスが拒否されました。共有設定が「リンクを知っている全員」か、共有元がダウンロードを制限していないかをご確認ください";
+    if (status >= 500) return "Google側が混雑しています。しばらくしてから再度お試しください";
+    return "取得できませんでした（" + status + "）";
   }
 
   function wait(ms, env) { return env && env.sleep ? env.sleep(ms) : new Promise(function (ok) { setTimeout(ok, ms); }); }
