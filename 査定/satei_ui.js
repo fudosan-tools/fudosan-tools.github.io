@@ -15,7 +15,13 @@
   }
   setTheme(root.dataset.theme === "dark" ? "dark" : "light");
   var btn = document.getElementById("themeBtn");
-  if (btn) btn.addEventListener("click", function () { setTheme(root.dataset.theme === "light" ? "dark" : "light", true); });
+  // 「ライト」「ダーク」の押した側にする（2026-12-11：ライトの画面でライトを押すと暗くなっていたのを直した）。
+  // 文字の外（ボタンの枠など）を押したときと、キーボードで押したときは、今と逆にする。
+  if (btn) btn.addEventListener("click", function (e) {
+    var sg = e.target && e.target.closest ? e.target.closest(".sg") : null;
+    var t = sg ? (sg.classList.contains("sg-d") ? "dark" : "light") : (root.dataset.theme === "light" ? "dark" : "light");
+    setTheme(t, true);
+  });
 
   // 見出しの文字（小さな説明 .s は除く）
   function headText(th) {
