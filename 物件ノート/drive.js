@@ -43,7 +43,7 @@
 
   // 短縮リンク（bit.ly・share.google など）の行き先を、不動産ツール用の中継に聞く（2026-12-12 SHUさん「短縮リンクでも対応できるように」）。
   // ブラウザだけでは短縮サービスの行き先を読めないため。中継が返すのは、行き先が Googleドライブのときのアドレスだけ。
-  var RESOLVER = "https://fudosan-link.horse-watchmaker.workers.dev/";
+  var RESOLVER = "https://fudosan-link.fudosan-tools.workers.dev/";
   async function resolveShort(urls, fetchFn) {
     var f = fetchFn || (typeof fetch === "function" ? fetch : null), got = [], errors = [];
     for (var i = 0; i < urls.length && i < 10; i++) {
