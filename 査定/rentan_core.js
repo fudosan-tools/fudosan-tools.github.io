@@ -210,49 +210,49 @@
     var need = R.need, min = R.min;
     // --- 連たん
     var l1 = level(Math.max(M.center.n, M.best.n), need, min), l2 = level(M.chain.n, need, min);
-    if (!R.generic) rows.push({ grp: "連たん", item: "① 半径" + R.radius + "mの円", std: R.std1 + "（40が下限）", val: "地点を中心：" + M.center.n + "／地点を含むいちばん多い円：" + M.best.n + (M.center.n < need && M.best.n >= need ? "（円の置き方で結果が変わるため、どちらで見るか窓口で確認）" : ""), mark: l1 });
-    rows.push({ grp: "連たん", item: "② " + R.gap + "m以内の連なり", std: R.std2 + (R.generic ? "" : "（40が下限）"), val: (M.chain.capped ? M.chain.n + "以上" : M.chain.n) + (M.chain.mayExtend ? "（読み込んだ範囲の外にも続く可能性）" : ""), mark: l2 });
-    rows.push({ grp: "連たん", item: "分断", std: R.cut || "鉄道・河川・高速道路などで分断されていないこと", val: M.cuts.length ? "50m以内でも分断の線（" + uniq(M.cuts.map(function (c) { return c.kind; })).join("・") + "）をまたぐ" + M.cuts.length + "か所は数えていない" : "分断の線をまたぐつながりはなし", mark: "info" });
+    if (!R.generic) rows.push({ grp: "連たん", item: "① 半径" + R.radius + "mの円", std: R.std1 + "（40が下限）", val: "地点中心：" + M.center.n + "／地点を含む最多の円：" + M.best.n + (M.center.n < need && M.best.n >= need ? "（円の位置で結果が異なるため、採用方法を窓口で確認）" : ""), mark: l1 });
+    rows.push({ grp: "連たん", item: "② " + R.gap + "m以内の連なり", std: R.std2 + (R.generic ? "" : "（40が下限）"), val: (M.chain.capped ? M.chain.n + "以上" : M.chain.n) + (M.chain.mayExtend ? "（読込範囲外に続く可能性）" : ""), mark: l2 });
+    rows.push({ grp: "連たん", item: "分断", std: R.cut || "鉄道・河川・高速道路などで分断されていないこと", val: M.cuts.length ? "50m以内でも分断線（" + uniq(M.cuts.map(function (c) { return c.kind; })).join("・") + "）をまたぐ" + M.cuts.length + "か所は計上外" : "分断線をまたぐ連なりなし", mark: "info" });
     st.rentan = R.generic ? l2 : (l1 === "ok" || l2 === "ok" ? "ok" : l1 === "near" || l2 === "near" ? "near" : "ng");
     if (R.generic) {
-      if (R.area) rows.push({ grp: "区域", item: "区域の指定", std: R.area, val: "市の指定区域に入っているかは窓口で確認", mark: "unk" });
+      if (R.area) rows.push({ grp: "区域", item: "区域の指定", std: R.area, val: "市の指定区域内かは窓口で確認", mark: "unk" });
       if (R.takuchi) rows.push({ grp: "宅地", item: "宅地の要件", std: R.takuchi, val: "資料で確認", mark: "unk" });
-      if (R.yoto) rows.push({ grp: "用途", item: "建てられる用途", std: R.yoto, val: "", mark: "info" });
-      var gv = st.rentan === "ok" ? { level: "中", text: "連たんの数は満たす目安です。区域の指定・宅地の要件は市の窓口で確認してください。" } : st.rentan === "near" ? { level: "中", text: "連たんの数が基準に少し足りません。数え方（敷地の単位・時点）しだいです。" } : { level: "低い", text: "連たんの数が基準に足りません。ほかの許可の根拠（既存建築物の建替えなど）を窓口で確認してください。" };
+      if (R.yoto) rows.push({ grp: "用途", item: "建築可能な用途", std: R.yoto, val: "", mark: "info" });
+      var gv = st.rentan === "ok" ? { level: "中", text: "連たんの数は基準を満たす見込みです。区域の指定・宅地の要件は市の窓口で確認してください。" } : st.rentan === "near" ? { level: "中", text: "連たんの数が基準をやや下回ります。数え方（敷地の単位・時点）により異なります。" } : { level: "低い", text: "連たんの数が基準未満です。他の許可の根拠（既存建築物の建替え等）を窓口で確認してください。" };
       return { rows: rows, st: st, verdict: gv };
     }
     // --- 宅地性（提案基準26号 第1項）
     var senbiki = R.senbiki, nb = isoOf(F.newBuilt), bldPre = nb ? (nb < senbiki ? "ok" : "ng") : null;
     var a = inp.zenTakuchi === "yes" ? "ok" : inp.zenTakuchi === "no" ? "ng" : "unk";
-    rows.push({ grp: "宅地性（26号）", item: "ア 登記の地目", std: R.senbikiTxt + "より前の登記の日付で「宅地」", val: (F.chimoku ? "いまの登記の地目：" + F.chimoku + "。" : "") + (inp.zenTakuchi ? "入力：" + (a === "ok" ? "線引き前の日付で宅地" : "線引き前は宅地ではない") : "線引き前の日付かは閉鎖登記簿・旧土地台帳で確認"), mark: a });
+    rows.push({ grp: "宅地性（26号）", item: "ア 登記の地目", std: R.senbikiTxt + "より前の登記日付で「宅地」", val: (F.chimoku ? "現在の登記地目：" + F.chimoku + "。" : "") + (inp.zenTakuchi ? "入力：" + (a === "ok" ? "線引き前の日付で宅地" : "線引き前は宅地ではない") : "線引き前の日付かは閉鎖登記簿・旧土地台帳で確認"), mark: a });
     var kz = inp.kazei === "yes" ? "ok" : inp.kazei === "no" ? "ng" : F.kazeiChimoku ? (/宅地/.test(F.kazeiChimoku) ? "near" : "ng") : "unk";
-    rows.push({ grp: "宅地性（26号）", item: "イ 課税の地目", std: "線引きの時から申請時まで、固定資産課税台帳の現況地目が「宅地」", val: F.kazeiChimoku ? "評価証明などの地目：" + F.kazeiChimoku + (inp.kazei ? "" : "（線引きの時からずっと宅地かは確認）") : inp.kazei ? (kz === "ok" ? "入力：ずっと宅地" : "入力：宅地ではない時期がある") : "評価証明・課税明細で確認", mark: kz });
+    rows.push({ grp: "宅地性（26号）", item: "イ 課税の地目", std: "線引き時から申請時まで固定資産課税台帳の現況地目が「宅地」", val: F.kazeiChimoku ? "評価証明等の地目：" + F.kazeiChimoku + (inp.kazei ? "" : "（線引き時からの継続は要確認）") : inp.kazei ? (kz === "ok" ? "入力：継続して宅地" : "入力：宅地でない時期あり") : "評価証明・課税明細で確認", mark: kz });
     // 新築が線引き後でも、その前に別の建物があったかもしれないので「×」にはしない（入力で「なかった」としたときだけ ×）
     var u = inp.zenBld === "yes" ? "ok" : inp.zenBld === "no" ? "ng" : bldPre === "ok" ? "ok" : "unk";
-    rows.push({ grp: "宅地性（26号）", item: "ウ 線引き前の建物", std: R.senbikiTxt + "より前に建てられた建物の敷地（その後に適法に建て替えた建物の敷地も含む）", val: F.newBuilt ? "建物の登記の新築：" + F.newBuilt + (bldPre === "ok" ? "（線引きより前）" : "（線引きより後。前に別の建物があったかは航空写真・閉鎖登記で確認）") : inp.zenBld ? (u === "ok" ? "入力：線引き前から建物あり" : "入力：線引き前は建物なし") : "建物の登記・検査済証・航空写真で確認", mark: u });
+    rows.push({ grp: "宅地性（26号）", item: "ウ 線引き前の建物", std: R.senbikiTxt + "より前に建築された建物の敷地（その後適法に建て替えた建物の敷地を含む）", val: F.newBuilt ? "建物登記の新築：" + F.newBuilt + (bldPre === "ok" ? "（線引きより前）" : "（線引き後。以前の建物の有無は航空写真・閉鎖登記で確認）") : inp.zenBld ? (u === "ok" ? "入力：線引き前から建物あり" : "入力：線引き前は建物なし") : "建物の登記・検査済証・航空写真で確認", mark: u });
     var kizon = inp.kizon === "yes" ? "ok" : inp.kizon === "no" ? "ng" : "unk";
     rows.push({ grp: "宅地性（26号）", item: "既存宅地の確認", std: "旧都市計画法43条1項6号の宅地確認を受けた土地（平成12年の法改正で廃止、平成13年5月18日施行）", val: inp.kizon ? (kizon === "ok" ? "入力：確認を受けている" : "入力：受けていない") : "宅地確認の通知書の有無を確認", mark: kizon });
     var tk = [a, kz === "near" ? "unk" : kz, u, kizon];
     st.takuchi = tk.indexOf("ok") >= 0 ? "ok" : tk.every(function (x) { return x === "ng"; }) ? "ng" : "unk";
     // --- 敷地の広さ
     var ar = F.area, la = ar == null ? "unk" : ar >= R.minArea ? "ok" : ar >= R.minAreaEx ? "near" : "ng";
-    rows.push({ grp: "敷地・用途（26号）", item: "敷地の広さ", std: "1敷地" + R.minArea + "㎡以上（平成12年7月1日にあった敷地などは例外。崖などの区域や分割では" + R.minAreaEx + "㎡以上の例外あり）", val: ar == null ? "面積の資料なし" : (Math.round(ar * 100) / 100) + "㎡" + (F.areaSrc ? "（" + F.areaSrc + "）" : ""), mark: la });
-    rows.push({ grp: "敷地・用途（26号）", item: "建てられる用途", std: "第一種低層住居専用地域に建てられるもの（一戸建て住宅など）。形は「建築物の形態に関する共通基準」", val: "", mark: "info" });
+    rows.push({ grp: "敷地・用途（26号）", item: "敷地の広さ", std: "1敷地" + R.minArea + "㎡以上（平成12年7月1日時点の敷地等は例外。崖等の区域・分割では" + R.minAreaEx + "㎡以上の例外あり）", val: ar == null ? "面積の資料なし" : (Math.round(ar * 100) / 100) + "㎡" + (F.areaSrc ? "（" + F.areaSrc + "）" : ""), mark: la });
+    rows.push({ grp: "敷地・用途（26号）", item: "建築可能な用途", std: "第一種低層住居専用地域に建築可能なもの（一戸建て住宅等）。形態は「建築物の形態に関する共通基準」", val: "", mark: "info" });
     st.area = la;
     // --- 既存建築物の建替え（提案基準6号）
     // 6号の対象は「いまの建物」が線引き前に建てられたか、線引き後に適法に建てられたもの
     var lg = inp.legal === "yes" ? "ok" : inp.legal === "no" ? "ng" : null, re6 = bldPre === "ok" || lg === "ok" ? "ok" : lg === "ng" ? "ng" : "unk";
-    rows.push({ grp: "建替え（6号）", item: "いまの建物", std: "線引き前に建てられた建物、または線引き後に適法に建てた建物（許可・検査済証）。同じ用途・同じ敷地（共同住宅は戸数を増やさない）なら連たんは要らない", val: re6 === "ok" ? (bldPre === "ok" ? "線引き前の建物（新築 " + F.newBuilt + "）" : "入力：適法に建てた建物") : lg === "ng" ? "入力：許可・検査済証なし" : F.newBuilt ? "新築 " + F.newBuilt + "。許可・検査済証の有無を確認" : "建物の資料なし（建物がない土地なら26号で見る）", mark: re6 });
+    rows.push({ grp: "建替え（6号）", item: "現在の建物", std: "線引き前に建築された建物、または線引き後に適法に建築された建物（許可・検査済証）。同一用途・同一敷地（共同住宅は戸数を増やさない）なら連たん不要", val: re6 === "ok" ? (bldPre === "ok" ? "線引き前の建物（新築 " + F.newBuilt + "）" : "入力：適法に建築") : lg === "ng" ? "入力：許可・検査済証なし" : F.newBuilt ? "新築 " + F.newBuilt + "。許可・検査済証の有無を確認" : "建物の資料なし（更地は26号で判定）", mark: re6 });
     st.rebuild = re6;
     // --- 判定
     var v;
-    if (re6 === "ok") v = { level: "高い", text: "いまの建物の建替え（提案基準6号）にあたる見込みです。同じ用途・同じ敷地なら、連たんの数に関係なく許可の対象になります。", basis: "6号" };
-    else if (st.rentan === "ok" && st.takuchi === "ok" && (la === "ok" || la === "unk")) v = { level: "高い", text: "連たんと線引き前からの宅地の両方を満たす見込みです（提案基準26号）" + (la === "unk" ? "。敷地の広さ（125㎡以上）を確認してください。" : "。"), basis: "26号" };
-    else if (st.rentan === "ng" && st.takuchi !== "ok" && re6 !== "ok") v = { level: "低い", text: "連たんの数が足りず、建替えの根拠も確認できていません。農家の分家住宅など、人の事情による許可（属人性）でないと難しい見込みです。", basis: "" };
-    else if (st.rentan === "ng") v = { level: "低い", text: "線引き前からの宅地でも、連たんの数が足りないため26号にあたらない見込みです。いまの建物の建替え（6号）の根拠があるか確認してください。", basis: "" };
-    else if (st.takuchi === "ng") v = { level: "低い", text: "線引き前から宅地だった根拠がありません。26号にあたらず、建替え（6号）の根拠も確認できていません。", basis: "" };
-    else if (la === "ng") v = { level: "低い", text: "敷地が" + R.minAreaEx + "㎡未満のため、26号の敷地の広さを満たさない見込みです（平成12年7月1日にあった敷地などの例外を確認）。", basis: "" };
-    else v = { level: "中", text: (st.rentan === "near" ? "連たんは40〜49で「おおむね50」の範囲（審査で判断）です。" : "連たんの数は満たす目安です。") + "線引き前からの宅地か（ア〜ウ・既存宅地）を資料で確かめると判定できます。", basis: "" };
+    if (re6 === "ok") v = { level: "高い", text: "現在の建物の建替え（提案基準6号）に該当する見込みです。同一用途・同一敷地なら、連たんの数によらず許可の対象です。", basis: "6号" };
+    else if (st.rentan === "ok" && st.takuchi === "ok" && (la === "ok" || la === "unk")) v = { level: "高い", text: "連たんと線引き前からの宅地の両方を満たす見込みです（提案基準26号）" + (la === "unk" ? "。敷地面積（125㎡以上）を確認してください。" : "。"), basis: "26号" };
+    else if (st.rentan === "ng" && st.takuchi !== "ok" && re6 !== "ok") v = { level: "低い", text: "連たんの数が基準未満で、建替えの根拠も未確認です。農家の分家住宅等の属人的な許可以外は難しい見込みです。", basis: "" };
+    else if (st.rentan === "ng") v = { level: "低い", text: "連たんの数が基準未満のため、線引き前からの宅地でも26号に該当しない見込みです。現在の建物の建替え（6号）の根拠を確認してください。", basis: "" };
+    else if (st.takuchi === "ng") v = { level: "低い", text: "線引き前からの宅地の根拠がなく、26号に該当しません。建替え（6号）の根拠も未確認です。", basis: "" };
+    else if (la === "ng") v = { level: "低い", text: "敷地が" + R.minAreaEx + "㎡未満のため、26号の敷地面積を満たさない見込みです（平成12年7月1日時点の敷地等の例外を確認）。", basis: "" };
+    else v = { level: "中", text: (st.rentan === "near" ? "連たんは40〜49で「おおむね50」の範囲（審査で判断）です。" : "連たんの数は基準を満たす見込みです。") + "線引き前からの宅地か（ア〜ウ・既存宅地）を資料で確認すると判定できます。", basis: "" };
     return { rows: rows, st: st, verdict: v };
   }
   function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }

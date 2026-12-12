@@ -127,7 +127,7 @@
     function estimate(code, ctx, cityName) {
       var r = cityOf(code); if (!r) return null;
       var v = r.d.v, all = v["00"], A = areaOf(code), reg = A ? (A.local ? "地方" : A.name) : "地方";
-      var name = r.pref ? (cityName || code) + "（統計表に該当がないため" + r.label + "全体の数値）" : r.label;
+      var name = r.pref ? (cityName || code) + "（統計表にないため" + r.label + "の数値）" : r.label;
       var out = { code: code, name: name, label: r.label, pref: r.pref, reg: reg, local: !!(A && A.local), P: null, cols: null, borrowed: false, lifted: false, demand: null, rank: null, noCoef: !RCO };
       if (!all || !RCO) return out;
       var P = ctx ? (ctx.P !== undefined ? ctx.P : placeRel(ctx.rows, ctx.cityRows, code)) : null, rel = P ? P.rel : 1;

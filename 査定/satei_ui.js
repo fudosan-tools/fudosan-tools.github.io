@@ -11,7 +11,7 @@
     if (save) try { localStorage.setItem(KEY, t); } catch (e) {}
     var txt = document.getElementById("themeTxt"), btn = document.getElementById("themeBtn");
     if (txt) txt.textContent = t === "light" ? "ライト" : "ダーク";
-    if (btn) btn.title = t === "light" ? "暗い画面にする" : "明るい画面にする";
+    if (btn) btn.title = t === "light" ? "ダーク表示に切り替え" : "ライト表示に切り替え";
   }
   setTheme(root.dataset.theme === "dark" ? "dark" : "light");
   var btn = document.getElementById("themeBtn");
@@ -100,12 +100,12 @@
     var why = stand ? "ホーム画面に追加したアイコンから開いた画面では、iPhone の仕様で印刷画面を開けません。"
       : inApp ? "LINE などアプリ内の画面では、印刷画面を開けません。"
       : "このブラウザでは、ボタンから印刷画面を開けませんでした。";
-    var how = ios ? "<li>Safari で開いて、もう一度「印刷」を押す</li><li>または、Safari の共有ボタン（□↑）→「プリント」</li><li>PDF で保存するときは、プリント画面の共有ボタン →「ファイルに保存」</li>"
+    var how = ios ? "<li>Safari で開いて、もう一度「印刷」を押す</li><li>または、Safari の共有ボタン（□↑）→「プリント」</li><li>PDF保存は、プリント画面の共有ボタン →「ファイルに保存」</li>"
       : "<li>ブラウザのメニュー →「印刷」（パソコンは Ctrl＋P／⌘＋P）</li>";
     var d = document.createElement("div"); d.id = "printGuide"; d.className = "print-guide no-print"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "印刷の方法");
     d.innerHTML = '<div class="pg-in"><p class="pg-t">印刷画面が開きませんでした</p><p class="pg-why">' + why + '</p><ol class="pg-how">' + how + '</ol>'
-      + (stand ? '<p class="pg-note">ホーム画面のアイコンと Safari では保存場所が別のため、読み込んだ資料と書き足した内容は Safari 側で読み込み直しが必要です。</p>' : "")
-      + '<div class="pg-btns">' + (window.sxMakePdf ? '<button type="button" class="btn" id="pgPdf">PDF を作る</button>' : "") + '<a class="btn" id="pgOpen" href="' + guideUrl().replace(/"/g, "&quot;") + '" target="_blank" rel="noopener">Safari で開く</a><button type="button" class="btn link" id="pgCopy">アドレスをコピー</button><button type="button" class="btn link" id="pgClose">閉じる</button></div></div>';
+      + (stand ? '<p class="pg-note">ホーム画面のアイコンと Safari は保存場所が別のため、資料と入力内容は Safari 側で再度の読み込みが必要です。</p>' : "")
+      + '<div class="pg-btns">' + (window.sxMakePdf ? '<button type="button" class="btn" id="pgPdf">PDFを作成</button>' : "") + '<a class="btn" id="pgOpen" href="' + guideUrl().replace(/"/g, "&quot;") + '" target="_blank" rel="noopener">Safari で開く</a><button type="button" class="btn link" id="pgCopy">アドレスをコピー</button><button type="button" class="btn link" id="pgClose">閉じる</button></div></div>';
     document.body.appendChild(d);
     if (!ios) d.querySelector("#pgOpen").textContent = "別の画面で開く"; else if (!stand && !inApp) d.querySelector("#pgOpen").remove();
     d.querySelector("#pgClose").addEventListener("click", function () { d.remove(); });
@@ -150,6 +150,6 @@
     var ds = document.getElementById("driveStatus");
     if (ds && dst) new MutationObserver(function () { if (ds.textContent) dst.textContent = "ドライブ：" + ds.textContent; }).observe(ds, { childList: true, characterData: true, subtree: true });
     var dt = document.getElementById("dropTxt");
-    if (dt && window.matchMedia && matchMedia("(pointer: coarse)").matches) dt.textContent = "PDF・写真を選んでください（複数可）。iPhone は「写真ライブラリ」「ファイル」「写真を撮る」から選べます。";
+    if (dt && window.matchMedia && matchMedia("(pointer: coarse)").matches) dt.textContent = "PDF・写真を選択（複数可）";
   })();
 })();

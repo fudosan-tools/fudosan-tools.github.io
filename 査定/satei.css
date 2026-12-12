@@ -1349,3 +1349,31 @@ html[data-theme="light"] .sx-loc .leaflet-tile-pane { filter: saturate(.4); }
 }
 @media (max-width: 640px) { .sx-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sx-steps li[data-step="man"] { grid-column: auto; } .sx-steps li[data-step="man"] a { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 10px 50%); } }
 }
+
+/* ===== 入力の印（2026-12-12 SHUさん「入力が完了したら緑のチェック、未入力は赤」）=====
+   入力済み＝緑の丸にチェック／未入力＝赤の丸に「!」／該当なし＝灰の丸に横線。画面だけ（印刷には出さない） */
+.mk { display: inline-block; width: 16px; height: 16px; border-radius: 50%; flex: none; vertical-align: -3px; margin-right: 7px; position: relative; }
+.mk.ok { background: #16a34a; }
+.mk.ok::after { content: ""; position: absolute; left: 5px; top: 2.5px; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.mk.ng { background: #dc2626; }
+.mk.ng::after { content: "!"; position: absolute; inset: 0; color: #fff; font: 700 11px/16px Inter, sans-serif; text-align: center; }
+.mk.na { background: var(--rule-strong, #c3c9d4); }
+.mk.na::after { content: ""; position: absolute; left: 4px; right: 4px; top: 7px; height: 2px; background: #fff; border-radius: 1px; }
+.sx #gaiyou th .mk { margin-right: 8px; }
+.sx #gaiyou tr.na th, .sx #gaiyou tr.na td { color: var(--muted); }
+.sx #gaiyou .na-b { color: var(--muted); }
+.sx #gaiyou .nob { float: right; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; color: var(--ink-2); cursor: pointer; }
+.sx #gaiyou .nob input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+.ops-prog .c .mk { width: 14px; height: 14px; margin-right: 5px; vertical-align: -2px; }
+.ops-prog .c .mk.ok::after { left: 4.5px; top: 2px; width: 3.5px; height: 7px; }
+.ops-prog .c .mk.ng::after { font-size: 10px; line-height: 14px; }
+#opsPct small { font-size: .55em; color: var(--muted); font-weight: 600; }
+@media print { .mk, .nob, .na-b { display: none !important; } }
+/* スマホ：項目名が2行に割れないように（印つき） */
+@media screen and (max-width: 640px) {
+  .sx #gaiyou th { width: 10.4em; white-space: normal; word-break: keep-all; font-size: 12.5px; padding-right: 6px; }
+  .sx #gaiyou th .mk { margin-right: 5px; }
+  .sx #gaiyou td { overflow-wrap: anywhere; }
+  .sx #gaiyou table { table-layout: fixed; width: 100%; }
+  .sx #gaiyou thead th { width: auto; white-space: normal; }
+}
