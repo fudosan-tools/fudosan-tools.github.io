@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>賃貸の初期費用シミュレーター</title>
-<link rel="stylesheet" href="../共通/common.css?v=dbcb70aa">
+<link rel="stylesheet" href="../共通/common.css?v=4225c39e">
 <style>
 /* このページだけで足した部品（共通に入れる候補：日付入力・下の合計バー・費用の行） */
 input[type=date] { font: inherit; font-size: 15px; color: var(--ink); background: var(--sheet);
@@ -81,6 +81,7 @@ tr.sep td { border-top: 1px solid var(--rule-strong); }
   .staff-box { break-inside: avoid-page; }
 }
 </style>
+<script id="ftAutoUpd">(function(){var V="8a70b1c0a4",R="../version.json";function chk(){if(!window.fetch)return;fetch(R+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.v||j.v===V)return;try{if(sessionStorage.getItem("ftUpd")===j.v)return;sessionStorage.setItem("ftUpd",j.v)}catch(e){}var u=new URL(location.href);u.searchParams.set("_v",j.v);location.replace(u.toString())}).catch(function(){})}chk();document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});window.addEventListener("pageshow",function(e){if(e.persisted)chk()})})();</script>
 </head>
 <body>
 <nav class="toolnav" data-current="chintai"></nav>
@@ -325,7 +326,7 @@ tr.sep td { border-top: 1px solid var(--rule-strong); }
   </div>
 </main>
 
-<script src="../共通/common.js?v=dbcb70aa"></script>
+<script src="../共通/common.js?v=7e3c22db"></script>
 <script>
 // CALC-START ここから下は計算だけ（画面に触らない。node でテストする）
 var CHINTAI = (function () {

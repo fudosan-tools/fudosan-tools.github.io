@@ -11,7 +11,7 @@
 <meta name="color-scheme" content="light dark">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("fudosanSatei.theme2")||"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
 <title>査定β版</title>
-<link rel="stylesheet" href="../共通/common.css?v=20261209e">
+<link rel="stylesheet" href="../共通/common.css?v=4225c39e">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap">
@@ -118,7 +118,8 @@
   table.gaiyou tr.grp th { background: var(--sheet, #f3f1ec); color: var(--ink); font-weight: 700; text-align: left; letter-spacing: .05em; }
   /* 見た目の作り・印刷（レポートの形）は satei.css */
 </style>
-<link rel="stylesheet" href="satei.css?v=20261212d">
+<link rel="stylesheet" href="satei.css?v=4f8f1c87">
+<script id="ftAutoUpd">(function(){var V="8a70b1c0a4",R="../version.json";function chk(){if(!window.fetch)return;fetch(R+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.v||j.v===V)return;try{if(sessionStorage.getItem("ftUpd")===j.v)return;sessionStorage.setItem("ftUpd",j.v)}catch(e){}var u=new URL(location.href);u.searchParams.set("_v",j.v);location.replace(u.toString())}).catch(function(){})}chk();document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});window.addEventListener("pageshow",function(e){if(e.persisted)chk()})})();</script>
 </head>
 <body class="sx">
 <nav class="toolnav" data-current="satei"></nav>
@@ -426,25 +427,25 @@
 </nav>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="../共通/tools.js?v=dbcb70aa"></script>
-<script src="../共通/common.js?v=dbcb70aa"></script>
-<script src="../共通/hosei_data.js"></script>
-<script src="../相場マップ試作/web/souba_calc.js"></script>
-<script src="../共通/katachi.js"></script>
-<script src="../マイソク/parse.js"></script>
-<script src="../物件ノート/touki.js"></script>
-<script src="../物件ノート/extract.js"></script>
-<script src="../物件ノート/drive.js?v=20261211a"></script>
-<script src="../物件調査/survey_core.js"></script>
-<script src="../接道/setsudou.js"></script>
-<script src="../相場マップ試作/web/walkroute.js?v=20261205e"></script>
-<script src="bus_est.js?v=20261205e"></script>
-<script src="satei_core.js?v=20261205e"></script>
-<script src="rentan_core.js?v=20261212b"></script>
-<script src="rent_est.js?v=20261212b"></script>
-<script src="reader.js"></script>
-<script src="satei.js?v=20261212f"></script>
-<script src="satei_ui.js?v=20261212b"></script>
-<script src="pdf_make.js?v=20261209e"></script>
+<script src="../共通/tools.js?v=c1065f40"></script>
+<script src="../共通/common.js?v=7e3c22db"></script>
+<script src="../共通/hosei_data.js?v=c9cd107d"></script>
+<script src="../相場マップ試作/web/souba_calc.js?v=59f9617b"></script>
+<script src="../共通/katachi.js?v=cf2de51d"></script>
+<script src="../マイソク/parse.js?v=765587a2"></script>
+<script src="../物件ノート/touki.js?v=0c3b7b91"></script>
+<script src="../物件ノート/extract.js?v=d38e87e0"></script>
+<script src="../物件ノート/drive.js?v=dd8ce363"></script>
+<script src="../物件調査/survey_core.js?v=5dacac59"></script>
+<script src="../接道/setsudou.js?v=b504f71e"></script>
+<script src="../相場マップ試作/web/walkroute.js?v=c01d4139"></script>
+<script src="bus_est.js?v=bd19c75c"></script>
+<script src="satei_core.js?v=0afa4f55"></script>
+<script src="rentan_core.js?v=57d25388"></script>
+<script src="rent_est.js?v=dbc51c01"></script>
+<script src="reader.js?v=15a10da6"></script>
+<script src="satei.js?v=09ff5be9"></script>
+<script src="satei_ui.js?v=74e33b70"></script>
+<script src="pdf_make.js?v=361e927c"></script>
 </body>
 </html>

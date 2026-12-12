@@ -10,7 +10,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>相場マップ（売買・賃貸）</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="../../共通/common.css?v=dbcb70aa">
+<link rel="stylesheet" href="../../共通/common.css?v=4225c39e">
 <style>
   /* 地図のページだけの形（色・文字は共通の決まりを使う） */
   html, body { height: 100%; }
@@ -287,6 +287,7 @@
     .legend.small::after { content: "（クリックで凡例を表示）"; display: block; color: var(--muted); }
   }
 </style>
+<script id="ftAutoUpd">(function(){var V="8a70b1c0a4",R="../../version.json";function chk(){if(!window.fetch)return;fetch(R+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.v||j.v===V)return;try{if(sessionStorage.getItem("ftUpd")===j.v)return;sessionStorage.setItem("ftUpd",j.v)}catch(e){}var u=new URL(location.href);u.searchParams.set("_v",j.v);location.replace(u.toString())}).catch(function(){})}chk();document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});window.addEventListener("pageshow",function(e){if(e.persisted)chk()})})();</script>
 </head>
 <body>
 <div id="app">
@@ -448,17 +449,17 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="data/index.js"></script>
-<script src="data/rent_city.js"></script>
-<script src="data/rent_factor.js?v=20261117"></script>
-<script src="data/rent_coef.js?v=20261117"></script>
-<script src="data/liq_meta.js"></script>
-<script src="../../共通/hosei_data.js"></script>
-<script src="souba_calc.js?v=20261117b"></script>
-<script src="walkroute.js?v=20261117e"></script>
-<script src="../../共通/common.js?v=dbcb70aa"></script>
-<script src="../../共通/katachi.js"></script>
-<script src="../../共通/katachi_ui.js"></script>
+<script src="data/index.js?v=824ddd0d"></script>
+<script src="data/rent_city.js?v=e8002192"></script>
+<script src="data/rent_factor.js?v=79fd4fd3"></script>
+<script src="data/rent_coef.js?v=2691d1af"></script>
+<script src="data/liq_meta.js?v=80f7c2ab"></script>
+<script src="../../共通/hosei_data.js?v=c9cd107d"></script>
+<script src="souba_calc.js?v=59f9617b"></script>
+<script src="walkroute.js?v=c01d4139"></script>
+<script src="../../共通/common.js?v=7e3c22db"></script>
+<script src="../../共通/katachi.js?v=cf2de51d"></script>
+<script src="../../共通/katachi_ui.js?v=602bf856"></script>
 <script>
 "use strict";
 const C = window.SOUBA_CALC, IDX = window.SOUBA_INDEX;

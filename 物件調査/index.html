@@ -9,7 +9,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>物件調査シート</title>
-<link rel="stylesheet" href="../共通/common.css?v=dbcb70aa">
+<link rel="stylesheet" href="../共通/common.css?v=4225c39e">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
   /* このページだけで足した部品（共通に入れる候補は報告に書く） */
@@ -69,6 +69,7 @@
 .gk-ck { font-size: 12px; color: var(--ink-2); margin: -2px 0 8px 28px; line-height: 1.6; overflow-wrap: anywhere; }
 .gk-ck a { word-break: break-all; }
 </style>
+<script id="ftAutoUpd">(function(){var V="8a70b1c0a4",R="../version.json";function chk(){if(!window.fetch)return;fetch(R+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.v||j.v===V)return;try{if(sessionStorage.getItem("ftUpd")===j.v)return;sessionStorage.setItem("ftUpd",j.v)}catch(e){}var u=new URL(location.href);u.searchParams.set("_v",j.v);location.replace(u.toString())}).catch(function(){})}chk();document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});window.addEventListener("pageshow",function(e){if(e.persisted)chk()})})();</script>
 </head>
 <body>
 <nav class="toolnav" data-current="survey"></nav>
@@ -186,11 +187,11 @@
   </div>
 </main>
 
-<script src="../共通/common.js?v=dbcb70aa"></script>
+<script src="../共通/common.js?v=7e3c22db"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="survey_core.js"></script>
-<script src="data/tiles/index.js"></script>
-<script src="../共通/gake.js"></script>
+<script src="survey_core.js?v=5dacac59"></script>
+<script src="data/tiles/index.js?v=5cec71e0"></script>
+<script src="../共通/gake.js?v=42ea6a51"></script>
 <script>
 (function () {
   "use strict";
