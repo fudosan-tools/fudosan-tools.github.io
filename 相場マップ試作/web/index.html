@@ -287,7 +287,7 @@
     .legend.small::after { content: "（クリックで凡例を表示）"; display: block; color: var(--muted); }
   }
 </style>
-<script id="ftAutoUpd">(function(){var V="8a70b1c0a4",R="../../version.json";function chk(){if(!window.fetch)return;fetch(R+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.v||j.v===V)return;try{if(sessionStorage.getItem("ftUpd")===j.v)return;sessionStorage.setItem("ftUpd",j.v)}catch(e){}var u=new URL(location.href);u.searchParams.set("_v",j.v);location.replace(u.toString())}).catch(function(){})}chk();document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});window.addEventListener("pageshow",function(e){if(e.persisted)chk()})})();</script>
+<script id="ftAutoUpd">(function(){var V="c77dca4d70",R="../../version.json";function chk(){if(!window.fetch)return;fetch(R+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.v||j.v===V)return;try{if(sessionStorage.getItem("ftUpd")===j.v)return;sessionStorage.setItem("ftUpd",j.v)}catch(e){}var u=new URL(location.href);u.searchParams.set("_v",j.v);location.replace(u.toString())}).catch(function(){})}chk();document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});window.addEventListener("pageshow",function(e){if(e.persisted)chk()})})();</script>
 </head>
 <body>
 <div id="app">
@@ -452,7 +452,7 @@
 <script src="data/index.js?v=824ddd0d"></script>
 <script src="data/rent_city.js?v=e8002192"></script>
 <script src="data/rent_factor.js?v=79fd4fd3"></script>
-<script src="data/rent_coef.js?v=2691d1af"></script>
+<script src="data/rent_coef.js?v=c464287e"></script>
 <script src="data/liq_meta.js?v=80f7c2ab"></script>
 <script src="../../共通/hosei_data.js?v=c9cd107d"></script>
 <script src="souba_calc.js?v=59f9617b"></script>
@@ -1486,7 +1486,8 @@ const RC = window.RENT_CITY || { c: {}, meta: {} };
 const fmtRentMan = v => v == null ? "—" : (v / 1e4).toFixed(1) + "万円";
 const rentRange = (a, b) => `${(a / 1e4).toFixed(1)}〜${(b / 1e4).toFixed(1)}万円`;
 // ひとつ広い間取りの想定家賃は、少なくともこの倍にする（テストで見た募集の相場の駅のうち、9割がこれより大きい差。3LDK以上だけは、2LDKと同じくらいの駅も多いので1.05倍）
-const RENT_STEP = [1.28, 1.16, 1.05];
+// 2026-12-12：SUUMO の104市区で、広い間取り ÷ ひとつ狭い間取り の下から1割の値に下げた（前は 1.28・1.16・1.05）。査定/rent_est.js と同じ
+const RENT_STEP = [1.12, 1.10, 1.15];
 const RENT_LOCAL = 1000;   // 建て方ごとの想定家賃で、その市区の数字をそのまま使う戸数の下限（少ないと、小さな一戸建が広い一戸建より高く出るなど、ぶれで順番が逆になるため）
 const RENT_FEW = 300;   // 数えた戸数がこれより少ない欄は、ぶれやすいので薄く出す
 function rentCityOf(code) {   // 町村は表に無いので、都道府県の数字を使う
@@ -1563,7 +1564,12 @@ function rentCityHtml(codes, ctx) {
     // 想定家賃：国の統計（2023年）の中央値 × 地域の係数 × 場所の補正。建て方ごとの表も、同じ広さなら同じ掛け算をする
     if (!RCO) { h += `<p class="muted">想定家賃の係数を読み込めませんでした。</p>`; return; }
     const P = ctx ? placeRel(ctx.rows, code) : null, rel = P ? P.rel : 1;
-    const fac = g => rentK(reg, g) * Math.pow(rel, RCO.g[g].beta);
+    // kk：建て方ごとの補正（SUUMO のマンション・アパートの相場に合わせた倍率。無ければ1）。査定/rent_est.js と同じ
+    // city：SUUMO の相場を見た市区だけの補正（その市区のマンション・アパートの相場に合わせた倍率）。全建て方・一戸建は2つの平均。査定/rent_est.js と同じ
+    const CF = RCO.city && RCO.city[code];
+    const cityF = (g, b) => { if (!CF) return 1; const f = k => CF[k] && CF[k][g] ? CF[k][g] : null, a = f("4"), w = f("3");
+      return b === 4 ? a || 1 : b === 3 ? w || 1 : a && w ? Math.sqrt(a * w) : (a || w || 1); };
+    const fac = (g, b) => { const kk = RCO.g[g].kk && RCO.g[g].kk[reg]; return rentK(reg, g) * (kk && kk[String(b)] || 1) * cityF(g, b) * Math.pow(rel, RCO.g[g].beta); };
     const where = ctx && P ? (ctx.label === "この範囲" ? `この範囲の${name}` : ctx.label) : name;
     // 建て方ごとの欄：その市区で数えた戸数が RENT_LOCAL より少ないときは、県（それも少なければ全国）の「その建て方 ÷ すべての建て方」の比を、すべての建て方の数字にかける
     const PV = (RC.c[code.slice(0, 2) + "000"] || {}).v || {}, NV = (RC.c["00000"] || {}).v || {};
@@ -1578,7 +1584,7 @@ function rentCityHtml(codes, ctx) {
     // 広い間取りが、ひとつ狭い間取りより安く出ないようにする（RENT_STEP 倍より小さい差なら、その倍にそろえる）
     let lifted = false;
     const estRows = (b, withN) => { let prev = null;
-      return RENT_G.map(([lab, area], g) => { const c = cell(b, g + 1), f = fac(g);
+      return RENT_G.map(([lab, area], g) => { const c = cell(b, g + 1), f = fac(g, b);
         if (!c || !f) { prev = null; return withN ? `<tr class="few"><td>${lab}<span class="alt">${area}</span></td><td class="num est">—</td><td class="num rng">件数不足のため非表示</td><td class="num muted"></td></tr>` : ""; }
         let m = f * c.ratio; const x = c.x, low = prev != null && g > 0 ? prev * RENT_STEP[g - 1] : 0, up = x[3] * m < low;
         if (up) { m = low / x[3]; lifted = true; }
@@ -1587,7 +1593,7 @@ function rentCityHtml(codes, ctx) {
     // 1つの表にまとめる：行＝間取り、列＝全建て方・RC/S造等・木造アパート・一戸建（2026-11-17 SHUさん「同じ項目が3つ」「賃料の項目と重複」）
     const KINDS = [[0, "全建て方"], [4, "RC・S造等"], [3, "木造アパート"], [1, "一戸建"]];
     const cols = KINDS.map(([b]) => { let prev = null;
-      return RENT_G.map((_, g) => { const c = cell(b, g + 1), f = fac(g); if (!c || !f) { prev = null; return null; }
+      return RENT_G.map((_, g) => { const c = cell(b, g + 1), f = fac(g, b); if (!c || !f) { prev = null; return null; }
         let m = f * c.ratio; const x = c.x, low = prev != null && g > 0 ? prev * RENT_STEP[g - 1] : 0, up = x[3] * m < low;
         if (up) { m = low / x[3]; lifted = true; }
         prev = x[3] * m; return { v: x[3] * m, lo: x[2] * m, hi: x[4] * m, borrow: !!c.borrow, up }; }); });
@@ -1597,7 +1603,7 @@ function rentCityHtml(codes, ctx) {
       RENT_G.map(([lab, area], g) => `<tr><td>${lab}<span class="alt">${area}</span></td>` + cols.map((col, j) => { const x = col[g];
         return x ? `<td class="num${j === 0 ? " est" : ""}${x.borrow ? " borrow" : ""}"><b>${fmtRentMan(x.v)}</b>${x.borrow ? "＊" : ""}${x.up ? "†" : ""}<span class="alt">${(x.lo / 1e4).toFixed(1)}〜${(x.hi / 1e4).toFixed(1)}</span></td>` : `<td class="num muted">—</td>`; }).join("") + `</tr>`).join("") +
       `</tbody></table></div>`;
-    h += `<p class="muted small">想定家賃＝国の統計（${esc(name)}・2023年・該当する建て方・面積帯の家賃の中央値）×地域係数${P ? `×立地補正` : ""}。地域係数は、${esc(RCO.asOf)}時点の募集物件の相場（全国${RCO.nStation}駅・駅徒歩10分以内・管理費除く）に合わせ、地域・間取りごとに調整したものです${!RCO.g[0].k[reg] ? `（${esc(reg)}は近隣地域の係数から推計した参考値）` : ""}。${P ? `立地補正は、${esc(ctx.label)}の売買単価（${esc(P.lab)}・${P.n}件）が${esc(cityName(code))}全体の${P.rel.toFixed(2)}倍であることを反映して増減しています（面積が大きいほど影響が大きくなります）。` : "町を選択すると、その町の売買単価に応じて立地補正を行います。"}「主な賃料帯」（各欄の下段・万円）は、半数の住戸が含まれる範囲（四分位範囲）の目安です。「RC・S造等」は鉄筋コンクリート造・鉄骨造等の共同住宅（国の統計では両者を区別していません）、「木造アパート」は木造の共同住宅、「一戸建」は一戸建の貸家です。${borrowed ? `＊印の欄は、この市区の戸数が${RENT_LOCAL.toLocaleString()}戸未満で変動が大きいため、都道府県全体（不足する場合は全国）の「当該建て方と全建て方の家賃比」をこの市区の数値に乗じて算出しています。` : ""}${lifted ? `†印の欄は、一つ狭い間取りより低く算出されたため、一つ狭い間取りの一定倍率（${RENT_STEP.map((r, i) => `${RENT_G[i + 1][0]}は${RENT_G[i][0]}の${r}倍`).join("、")}）に調整しています（国の統計では面積の大きい借家に築年数の古い建物が多いため）。` : ""}100㎡以上の住宅は、係数の算出に必要な相場データが少ないため表示していません。<br>検証時の駅別相場との誤差は、半数の駅で次の範囲内でした：1R・1K・1DK 約${RCO.g[0].err}%／1LDK・2K・2DK 約${RCO.g[1].err}%／2LDK・3K・3DK 約${RCO.g[2].err}%／3LDK以上 約${RCO.g[3].err}%。築年数・駅距離・設備の差は反映していません。出典：${esc(RC.meta.src)} 第130表（民営借家）。</p>`;
+    h += `<p class="muted small">想定家賃＝国の統計（${esc(name)}・2023年・該当する建て方・面積帯の家賃の中央値）×地域係数${P ? `×立地補正` : ""}。地域係数は、${RCO.suumo ? `不動産情報サイトが公表している家賃相場（${esc(RCO.suumo.asOf)}時点・全国${RCO.suumo.nCity}市区・駅徒歩5〜10分・築10〜15年・管理費除く）に合わせ、地域・間取り・建て方ごとに調整したものです${CF ? `（${esc(name)}は公表相場を確認した市区のため、市区ごとの相場に合わせています）` : ""}` : `${esc(RCO.asOf)}時点の募集物件の相場（全国${RCO.nStation}駅・駅徒歩10分以内・管理費除く）に合わせ、地域・間取りごとに調整したものです`}${!RCO.g[0].k[reg] ? `（${esc(reg)}は近隣地域の係数から推計した参考値）` : ""}。${P ? `立地補正は、${esc(ctx.label)}の売買単価（${esc(P.lab)}・${P.n}件）が${esc(cityName(code))}全体の${P.rel.toFixed(2)}倍であることを反映して増減しています（面積が大きいほど影響が大きくなります）。` : "町を選択すると、その町の売買単価に応じて立地補正を行います。"}「主な賃料帯」（各欄の下段・万円）は、半数の住戸が含まれる範囲（四分位範囲）の目安です。「RC・S造等」は鉄筋コンクリート造・鉄骨造等の共同住宅（国の統計では両者を区別していません）、「木造アパート」は木造の共同住宅、「一戸建」は一戸建の貸家です。${borrowed ? `＊印の欄は、この市区の戸数が${RENT_LOCAL.toLocaleString()}戸未満で変動が大きいため、都道府県全体（不足する場合は全国）の「当該建て方と全建て方の家賃比」をこの市区の数値に乗じて算出しています。` : ""}${lifted ? `†印の欄は、一つ狭い間取りより低く算出されたため、一つ狭い間取りの一定倍率（${RENT_STEP.map((r, i) => `${RENT_G[i + 1][0]}は${RENT_G[i][0]}の${r}倍`).join("、")}）に調整しています（国の統計では面積の大きい借家に築年数の古い建物が多いため）。` : ""}100㎡以上の住宅は、係数の算出に必要な相場データが少ないため表示していません。<br>${RCO.suumo ? `公表相場との差（市区ごとの調整をしない場合）は、半数の市区で次の範囲内でした：1R・1K・1DK 約${RCO.suumo.err[0]}%／1LDK・2K・2DK 約${RCO.suumo.err[1]}%／2LDK・3K・3DK 約${RCO.suumo.err[2]}%／3LDK以上 約${RCO.suumo.err[3]}%。` : `検証時の駅別相場との誤差は、半数の駅で次の範囲内でした：1R・1K・1DK 約${RCO.g[0].err}%／1LDK・2K・2DK 約${RCO.g[1].err}%／2LDK・3K・3DK 約${RCO.g[2].err}%／3LDK以上 約${RCO.g[3].err}%。`}築年数・駅距離・設備の差は反映していません。出典：${esc(RC.meta.src)} 第130表（民営借家）。</p>`;
     h += rentDemandHtml(code, v, name, r.pref);
   });
   return h;

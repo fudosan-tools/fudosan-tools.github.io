@@ -1377,3 +1377,11 @@ html[data-theme="light"] .sx-loc .leaflet-tile-pane { filter: saturate(.4); }
   .sx #gaiyou table { table-layout: fixed; width: 100%; }
   .sx #gaiyou thead th { width: auto; white-space: normal; }
 }
+/* ドライブ：上の入れ口の下に出す小さな箱（キーの入力・読めなかった資料）2026-12-12 */
+.sx-search .sx-drive { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper, transparent); }
+.sx-search .sx-drive[hidden] { display: none; }
+.sx-search .sx-drive label { margin-top: 0; }
+.sx-search .sx-drive .sx-drive-act { margin: 6px 0 0; display: flex; gap: 8px; }
+.sx-search .sx-drive .sx-drive-act:not(:has(button:not([hidden]))) { display: none; }
+.sx-search .sx-drive .result:empty { display: none; }
+.sx-search .bar.flash { box-shadow: 0 0 0 3px var(--accent); transition: box-shadow .3s; }

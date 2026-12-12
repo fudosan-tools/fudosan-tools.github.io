@@ -8,7 +8,8 @@
   var isNode = typeof module !== "undefined" && module.exports && typeof require === "function";
 
   // ひとつ広い間取りの想定家賃は、少なくともこの倍にする（相場マップと同じ）
-  var RENT_STEP = [1.28, 1.16, 1.05];
+  // 2026-12-12：SUUMO の104市区で、広い間取り ÷ ひとつ狭い間取り の下から1割の値に下げた（前は 1.28・1.16・1.05。1.28 は半数の市区で実際の差より大きく、木造の1LDK・2LDKを持ち上げすぎていた）
+  var RENT_STEP = [1.12, 1.10, 1.15];
   var RENT_LOCAL = 1000;   // 建て方ごとの欄で、その市区の数字をそのまま使う戸数の下限
   var RENT_FEW = 300;
   var RENT_G = [["1R・1K・1DK", "29㎡以下"], ["1LDK・2K・2DK", "30〜49㎡"], ["2LDK・3K・3DK", "50〜69㎡"], ["3LDK以上", "70〜99㎡"]];
@@ -133,7 +134,17 @@
       var P = ctx ? (ctx.P !== undefined ? ctx.P : placeRel(ctx.rows, ctx.cityRows, code)) : null, rel = P ? P.rel : 1;
       out.P = P;
       out.coefRef = !RCO.g[0].k[reg];
-      var fac = function (g) { return coefK(reg, g) * Math.pow(rel, RCO.g[g].beta); };
+      // kk：建て方ごとの補正（SUUMO のマンション・アパートの相場に合わせた倍率。無ければ1）
+      // city：SUUMO の相場を見た市区だけの補正（その市区のマンション・アパートの相場に合わせた倍率）。全建て方・一戸建は2つの平均
+      var CF = RCO.city && RCO.city[code];
+      var cityF = function (g, b) {
+        if (!CF) return 1;
+        var f = function (k) { return CF[k] && CF[k][g] ? CF[k][g] : null; }, a = f("4"), w = f("3");
+        if (b === 4) return a || 1; if (b === 3) return w || 1;
+        return a && w ? Math.sqrt(a * w) : (a || w || 1);
+      };
+      out.cityFit = !!CF;
+      var fac = function (g, b) { var kk = RCO.g[g].kk && RCO.g[g].kk[reg], t = kk && kk[String(b)] || 1; return coefK(reg, g) * t * cityF(g, b) * Math.pow(rel, RCO.g[g].beta); };
       var PV = (RC.c[code.slice(0, 2) + "000"] || {}).v || {}, NV = (RC.c["00000"] || {}).v || {};
       var cell = function (b, a) {
         var x = v[String(b) + a];
@@ -149,7 +160,7 @@
       out.cols = KINDS.map(function (k) {
         var b = k[0], prev = null;
         return RENT_G.map(function (_, g) {
-          var c = cell(b, g + 1), f = fac(g); if (!c || !f) { prev = null; return null; }
+          var c = cell(b, g + 1), f = fac(g, b); if (!c || !f) { prev = null; return null; }
           var m = f * c.ratio, x = c.x, low = prev != null && g > 0 ? prev * RENT_STEP[g - 1] : 0, up = x[3] * m < low;
           if (up) { m = low / x[3]; out.lifted = true; }
           prev = x[3] * m;

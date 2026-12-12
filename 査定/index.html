@@ -118,8 +118,8 @@
   table.gaiyou tr.grp th { background: var(--sheet, #f3f1ec); color: var(--ink); font-weight: 700; text-align: left; letter-spacing: .05em; }
   /* 見た目の作り・印刷（レポートの形）は satei.css */
 </style>
-<link rel="stylesheet" href="satei.css?v=4f8f1c87">
-<script id="ftAutoUpd">(function(){var V="8a70b1c0a4",R="../version.json";function chk(){if(!window.fetch)return;fetch(R+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.v||j.v===V)return;try{if(sessionStorage.getItem("ftUpd")===j.v)return;sessionStorage.setItem("ftUpd",j.v)}catch(e){}var u=new URL(location.href);u.searchParams.set("_v",j.v);location.replace(u.toString())}).catch(function(){})}chk();document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});window.addEventListener("pageshow",function(e){if(e.persisted)chk()})})();</script>
+<link rel="stylesheet" href="satei.css?v=6069f4d7">
+<script id="ftAutoUpd">(function(){var V="c77dca4d70",R="../version.json";function chk(){if(!window.fetch)return;fetch(R+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.v||j.v===V)return;try{if(sessionStorage.getItem("ftUpd")===j.v)return;sessionStorage.setItem("ftUpd",j.v)}catch(e){}var u=new URL(location.href);u.searchParams.set("_v",j.v);location.replace(u.toString())}).catch(function(){})}chk();document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});window.addEventListener("pageshow",function(e){if(e.persisted)chk()})})();</script>
 </head>
 <body class="sx">
 <nav class="toolnav" data-current="satei"></nav>
@@ -134,12 +134,12 @@
     </div>
     <section class="sx-search no-print" aria-label="所在地で検索">
       <form class="search" id="searchForm">
-        <label class="lab" for="q">所在地（住居表示）</label>
+        <label class="lab" for="q">所在地（住居表示）またはGoogleドライブのリンク</label>
         <!-- 所在地と物件資料を1つの入力欄にまとめる（2026-12-09 SHUさん「物件資料入れるところは住所入力のところにないとおかしい」）。欄全体にPDF・写真を落としても読み込む -->
         <div class="bar" id="searchBox">
           <div class="bar-row">
             <svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16 L21 21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-            <input type="search" id="q" placeholder="例：神奈川県横浜市戸塚区小雀町2215-3" autocomplete="street-address">
+            <input type="search" id="q" placeholder="所在地、またはドライブのリンクを貼り付け" autocomplete="street-address" autocapitalize="off" spellcheck="false">
             <button type="submit" class="btn primary">調査する<span class="kbd">Enter</span></button>
           </div>
           <div class="bar-docs">
@@ -151,6 +151,29 @@
           </div>
         </div>
       </form>
+      <!-- ドライブのリンクは上の入力欄に貼る（2026-12-12 SHUさん「リンク貼り付けるところは上にあるのでそのまま上で完結」「二つあること自体無駄」）。
+           ここはキーの入力と、読めなかった資料の一覧だけを出す -->
+      <section class="drive sx-drive no-print" id="driveBox" hidden>
+        <textarea id="driveLinks" hidden aria-hidden="true"></textarea>
+        <div id="driveKeyInput">
+          <label for="driveKey">Google APIキー（物件ノートと共通。この端末にのみ保存）</label>
+          <input type="password" id="driveKey" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <details><summary class="small">APIキーの作成方法（初回のみ・追加費用なし）</summary>
+            <ol>
+              <li><a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noopener">Google Drive API</a> でプロジェクトを作成し、「有効にする」を押す。</li>
+              <li><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">認証情報</a>で「認証情報を作成」→「APIキー」を選択。</li>
+              <li>アプリケーションの制限を「ウェブサイト」とし、<code id="driveSite"></code> を追加。</li>
+              <li>APIの制限を「キーを制限」とし、Google Drive API のみ選択して保存。</li>
+              <li>作成したキーを上の欄に貼り付け。保存は端末・ブラウザごと（Safari とホーム画面のアイコンは別扱い）。</li>
+            </ol>
+            <p class="small muted">キーはご自身で作成し、第三者と共有しないでください。</p>
+          </details>
+        </div>
+        <p class="small" id="driveKeySaved" hidden>APIキー：この端末に保存済み <button type="button" class="btn" id="driveKeyDel">キーを削除</button></p>
+        <p class="sx-drive-act"><button type="button" class="btn" id="driveBtn" hidden>読み込む</button><button type="button" class="btn" id="driveStop" hidden>中止</button></p>
+        <p class="status" id="driveStatus" aria-live="polite" hidden></p>
+        <ul class="result" id="driveResult"></ul>
+      </section>
       <p class="msg" id="searchMsg">データを読み込み中です。</p>
       <!-- 進み具合（2026-12-10）：住所 → 資料 → 未確認の入力 → 印刷 の、いまどこか -->
       <ol class="sx-steps" id="sxSteps" aria-label="進み具合">
@@ -270,35 +293,12 @@
   <!-- 04 物件資料 -->
   <section class="blk">
   <h2 id="s4" data-en="DOCUMENTS"><span class="no">2-3</span>物件資料の読み込み</h2>
-  <p class="small">謄本・評価証明・売買契約書・重要事項説明書・賃貸借／借地契約書・公図・地積測量図・マイソクに対応。端末内で読み取り、外部へ送信しません。</p>
+  <p class="small">謄本・評価証明・売買契約書・重要事項説明書・賃貸借／借地契約書・公図・地積測量図・マイソクに対応。端末内で読み取り、外部へ送信しません。Googleドライブの資料は、上の入力欄にリンクを貼り付けて読み込みます。</p>
   <div class="drop no-print" id="drop">
     <p style="margin:0 0 8px" id="dropTxt">PDF・画像をドラッグまたは選択（複数可）</p>
     <label class="btn primary filebtn">ファイルを選択<input type="file" id="file" accept="application/pdf,image/*,.txt" multiple></label>
     <p class="status" id="fileStatus" aria-live="polite"></p>
   </div>
-  <section class="drive no-print" id="driveBox">
-    <h3>Googleドライブのリンクから読み込む</h3>
-    <label for="driveLinks">公開リンク（フォルダ・ファイルとも可、複数可）</label>
-    <textarea id="driveLinks" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://drive.google.com/drive/folders/..."></textarea>
-    <div id="driveKeyInput">
-      <label for="driveKey">Google APIキー（物件ノートと共通。この端末にのみ保存）</label>
-      <input type="password" id="driveKey" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <details><summary class="small">APIキーの作成方法（初回のみ・追加費用なし）</summary>
-        <ol>
-          <li><a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noopener">Google Drive API</a> でプロジェクトを作成し、「有効にする」を押す。</li>
-          <li><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">認証情報</a>で「認証情報を作成」→「APIキー」を選択。</li>
-          <li>アプリケーションの制限を「ウェブサイト」とし、<code id="driveSite"></code> を追加。</li>
-          <li>APIの制限を「キーを制限」とし、Google Drive API のみ選択して保存。</li>
-          <li>作成したキーを上の欄に貼り付け。保存は端末・ブラウザごと（Safari とホーム画面のアイコンは別扱い）。</li>
-        </ol>
-        <p class="small muted">キーはご自身で作成し、第三者と共有しないでください。</p>
-      </details>
-    </div>
-    <p class="small" id="driveKeySaved" hidden>APIキー：この端末に保存済み <button type="button" class="btn" id="driveKeyDel">キーを削除</button></p>
-    <p style="margin:8px 0 0;display:flex;gap:8px"><button type="button" class="btn primary" id="driveBtn">リンクから読み込む</button><button type="button" class="btn" id="driveStop" hidden>中止</button></p>
-    <p class="status" id="driveStatus" aria-live="polite"></p>
-    <ul class="result" id="driveResult"></ul>
-  </section>
   <div id="docs"><div class="empty">資料は未読込です。</div></div>
 
   </section>
@@ -406,7 +406,7 @@
     <li><b>本シートは査定の補助資料（β版）です。</b>公開データと資料の自動読取に基づく参考値で、正確性を保証しません。都市計画・建築の可否は市区町村、権利関係は登記事項証明書の原本、面積・境界は測量図と現地で確認してください。</li>
     <li>都市計画：東京都都市整備局「都市計画決定情報GISデータ」、国土交通省「国土数値情報（都市計画決定情報）」2024年度版等（CC BY 4.0）を加工。時点は市区町村により異なります。</li>
     <li>周辺相場：国土交通省「不動産情報ライブラリ」の取引価格・成約価格情報（<span id="soubaPeriod"></span>）を加工。代表点が集計範囲内にある町と査定地点の町の取引の中央値で、外れ値（四分位範囲の1.5倍超、5〜9件は3倍超）を除外し、5件未満は参考値。調整区域の区分は取引データの「都市計画」欄によります。</li>
-    <li>賃料相場：総務省統計局「令和5年住宅・土地統計調査」第130表（民営借家の家賃、2023年10月時点）の市区別中央値に、地域・間取り別の係数（駅徒歩10分以内の募集相場に合わせた値）と売買単価による立地補正（0.6〜1.8倍）を乗じた推計（町村は都道府県の値）。築年数・駅距離・設備は未反映のため、近隣の募集事例で確認してください。</li>
+    <li>賃料相場：総務省統計局「令和5年住宅・土地統計調査」第130表（民営借家の家賃、2023年10月時点）の市区別中央値に、地域・間取り・建て方別の係数（不動産情報サイトが公表する駅徒歩5〜10分・築10〜15年の家賃相場に合わせた値。相場を確認した市区は市区ごとに調整）と売買単価による立地補正（0.6〜1.8倍）を乗じた推計（町村は都道府県の値）。築年数・駅距離・設備は未反映のため、近隣の募集事例で確認してください。</li>
     <li>交通：徒歩は国土地理院の道路データに沿った道のりを80m＝1分（1分未満切上げ。不動産の表示に関する公正競争規約施行規則第9条）で換算し、経路がない場合は直線距離×1.3。バス乗車時間は路線の道のり÷<span id="busSpeed">一定速度</span>の目安（時刻表で要確認）。出典：国土数値情報（鉄道・バス停留所・バスルート）、国土地理院ベクトルタイル。</li>
     <li>概要書の交通：駅徒歩15分超はバス便を併記し、徒歩30分（2,400m）超は距離と車の所要時間（時速20〜30km）で表示。</li>
     <li>連たん：国土地理院「基盤地図情報（基本項目）」の建築物外周線から数えた目安（整備時点以降の新築・解体は未反映）。基準は敷地単位・敷地間距離で数えるため本集計とは一致しません。判断は市区町村の開発許可窓口で確認してください。</li>
@@ -435,17 +435,17 @@
 <script src="../マイソク/parse.js?v=765587a2"></script>
 <script src="../物件ノート/touki.js?v=0c3b7b91"></script>
 <script src="../物件ノート/extract.js?v=d38e87e0"></script>
-<script src="../物件ノート/drive.js?v=dd8ce363"></script>
+<script src="../物件ノート/drive.js?v=cde1808f"></script>
 <script src="../物件調査/survey_core.js?v=5dacac59"></script>
 <script src="../接道/setsudou.js?v=b504f71e"></script>
 <script src="../相場マップ試作/web/walkroute.js?v=c01d4139"></script>
 <script src="bus_est.js?v=bd19c75c"></script>
 <script src="satei_core.js?v=0afa4f55"></script>
 <script src="rentan_core.js?v=57d25388"></script>
-<script src="rent_est.js?v=dbc51c01"></script>
+<script src="rent_est.js?v=0d07269a"></script>
 <script src="reader.js?v=15a10da6"></script>
-<script src="satei.js?v=09ff5be9"></script>
-<script src="satei_ui.js?v=74e33b70"></script>
+<script src="satei.js?v=d2c79d8c"></script>
+<script src="satei_ui.js?v=d46ca99c"></script>
 <script src="pdf_make.js?v=361e927c"></script>
 </body>
 </html>

@@ -32,13 +32,28 @@
 
   // 貼られた文（メールの本文でもよい）からリンクを全部ひろう。同じものは1つにまとめる。
   function parseLinks(text) {
-    var found = String(text || "").match(/https?:\/\/[^\s<>"'（）「」、。]+/g) || [], seen = {}, links = [], bad = 0;
+    var found = String(text || "").match(/https?:\/\/[^\s<>"'（）「」、。]+/g) || [], seen = {}, links = [], bad = 0, urls = [];
     found.forEach(function (raw) {
-      var p = parseLink(raw.replace(/[).,;:!?\]]+$/, ""));
-      if (!p) { bad++; return; }
+      var clean = raw.replace(/[).,;:!?\]]+$/, ""), p = parseLink(clean);
+      if (!p) { bad++; if (urls.indexOf(clean) < 0) urls.push(clean); return; }
       if (!seen[p.id]) { seen[p.id] = 1; links.push(p); }
     });
-    return { links: links, others: bad };
+    return { links: links, others: bad, otherUrls: urls };
+  }
+
+  // 短縮リンク（bit.ly・share.google など）の行き先を、不動産ツール用の中継に聞く（2026-12-12 SHUさん「短縮リンクでも対応できるように」）。
+  // ブラウザだけでは短縮サービスの行き先を読めないため。中継が返すのは、行き先が Googleドライブのときのアドレスだけ。
+  var RESOLVER = "https://fudosan-link.horse-watchmaker.workers.dev/";
+  async function resolveShort(urls, fetchFn) {
+    var f = fetchFn || (typeof fetch === "function" ? fetch : null), got = [], errors = [];
+    for (var i = 0; i < urls.length && i < 10; i++) {
+      try {
+        var r = await f(RESOLVER + "?u=" + encodeURIComponent(urls[i])), j = await r.json().catch(function () { return {}; });
+        if (r.ok && j.url && parseLink(j.url)) got.push(j.url);
+        else errors.push({ url: urls[i], message: j.error || "行き先を確認できませんでした" });
+      } catch (e) { errors.push({ url: urls[i], message: "短縮リンクの行き先を確認できませんでした（通信）" }); }
+    }
+    return { urls: got, errors: errors };
   }
 
   // Google の返事を、使う人がすることの分かる言葉にする
@@ -177,5 +192,5 @@
     return new File([blob], name, { type: f.type });
   }
 
-  return { parseLink: parseLink, parseLinks: parseLinks, explain: explain, classify: classify, collect: collect, download: download, MAX_FILES: MAX_FILES };
+  return { parseLink: parseLink, parseLinks: parseLinks, resolveShort: resolveShort, RESOLVER: RESOLVER, explain: explain, classify: classify, collect: collect, download: download, MAX_FILES: MAX_FILES };
 });

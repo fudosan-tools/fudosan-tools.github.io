@@ -75,7 +75,10 @@
     if (!best) return /[区市町村].+/.test(title.replace(PREF_RE, ""));
     return title.length > best.length;
   }
-  $("searchForm").addEventListener("submit", function (e) { e.preventDefault(); search($("q").value); });
+  // 上の入力欄は、所在地とGoogleドライブのリンクの両方を受け付ける（2026-12-12 SHUさん「リンク貼り付けるところは上で完結」）
+  function hasUrl(t) { return /https?:\/\/|(^|\s)(drive|docs)\.google\.com\//i.test(String(t || "")); }
+  $("searchForm").addEventListener("submit", function (e) { e.preventDefault(); var v = $("q").value; if (hasUrl(v)) linkFlow(v); else search(v); });
+  $("q").addEventListener("paste", function () { var qi = this; setTimeout(function () { if (hasUrl(qi.value)) linkFlow(qi.value); }, 0); });
 
   var seq = 0;
   // 住所の全角の数字・ハイフンを半角に（「小雀町２２１５番地」→「小雀町2215番地」。表示・PDFの題名をそろえるため）
@@ -398,7 +401,7 @@
     if (BS && BS.share >= 0.5) {
       var BE = RENT.estimateBus(code, { rows: res.rows, cityRows: cityRows });
       h += '<div class="bus-box"><p class="small" style="margin:0 0 4px"><b>バス便の目安</b>（範囲内の取引の' + Math.round(BS.share * 100) + "%が最寄駅" + (BS.stations.length ? "（" + BS.stations.map(esc).join("・") + "）" : "") + "まで徒歩30分以上のため）</p>" +
-        '<p class="small" style="margin:0 0 6px">上表は<b>駅徒歩10分以内の募集相場</b>基準のため、バス便地域では高めに出ます。下の目安を優先してください。</p>';
+        '<p class="small" style="margin:0 0 6px">上表は<b>駅徒歩5〜10分・築10〜15年の募集相場</b>基準のため、バス便地域では高めに出ます。下の目安を優先してください。</p>';
       if (BE) h += '<div class="tablewrap"><table class="souba rent"><thead><tr><th>間取り<span class="s">面積の目安</span></th>' + KD.map(function (k) { return "<th>" + k[1] + '<span class="s">主な賃料帯</span></th>'; }).join("") + "</tr></thead><tbody>" +
         G.map(function (g, i) { return "<tr><td>" + g[0] + '<span class="s">' + g[1] + "</span></td>" + BE.cols.map(function (col) { var x = col[i];
           return x ? '<td class="bus"><span class="nw"><b>' + man(x.v) + "</b>" + (x.borrow ? '<span class="tg">県の比率</span>' : "") + '</span><span class="s">' + (x.lo / 1e4).toFixed(1) + "〜" + (x.hi / 1e4).toFixed(1) + "</span></td>" : '<td class="muted">—</td>'; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>" +
@@ -427,7 +430,7 @@
       }
     }
     var RCO = RENT.RCO;
-    h += '<p class="muted small">想定家賃＝統計の家賃中央値×地域係数（' + esc(RCO.asOf) + "時点・全国" + RCO.nStation + "駅の募集相場に合わせた値" + (E.coefRef ? "。" + esc(E.reg) + "は近隣地域からの推計" : "") + "）" + (E.P ? "×立地補正（" + esc(E.P.lab) + "・" + E.P.n + "件・" + esc(cname) + "全体の" + E.P.rel.toFixed(2) + "倍）" : "（取引が少ないため立地補正なし）") + "。「主な賃料帯」は中央50%（万円）。" +
+    h += '<p class="muted small">想定家賃＝統計の家賃中央値×地域係数（' + (RCO.suumo ? esc(RCO.suumo.asOf) + "時点・全国" + RCO.suumo.nCity + "市区の公表家賃相場（駅徒歩5〜10分・築10〜15年）に合わせた値" + (E.cityFit ? "。" + esc(E.label) + "は市区の相場に合わせて調整" : "") : esc(RCO.asOf) + "時点・全国" + RCO.nStation + "駅の募集相場に合わせた値") + (E.coefRef ? "。" + esc(E.reg) + "は近隣地域からの推計" : "") + "）" + (E.P ? "×立地補正（" + esc(E.P.lab) + "・" + E.P.n + "件・" + esc(cname) + "全体の" + E.P.rel.toFixed(2) + "倍）" : "（取引が少ないため立地補正なし）") + "。「主な賃料帯」は中央50%（万円）。" +
       (E.borrowed ? "「県の比率」は戸数" + window.SateiRent.RENT_LOCAL.toLocaleString() + "戸未満のため、都道府県（または全国）の建て方別の家賃比で算出。" : "") +
       (E.lifted ? "「補正」は一つ狭い間取りを下回ったため調整した値。" : "") +
       "計算方法・出典は末尾。</p>";
@@ -712,9 +715,15 @@
     // 所在地がまだ空なら、資料に書いてある所在を入れておく（地番のことがあるので、調べるのは「調査する」を押したとき）
     var qi = $("q");
     if (done && qi && !qi.value.trim() && !ST.pt) {
-      var hit = null; ST.docs.forEach(function (d) { var f = d.fields || {}, a = typeof f.address === "string" && f.address ? f.address : typeof f.tokiShozai === "string" && f.tokiShozai ? f.tokiShozai + (typeof f.chiban === "string" && f.chiban && f.tokiShozai.indexOf(f.chiban) < 0 ? f.chiban : "") : ""; if (!hit && a) hit = a; });
+      var hit = docAddress();
       if (hit) { qi.value = hit; msg("資料の所在「" + hit + "」を入力しました。住居表示と異なる場合は修正してから「調査する」を押してください。"); }
     }
+  }
+  // 資料に書いてある所在（マイソク等の住所を優先し、無ければ登記の所在＋地番）
+  function docAddress() {
+    var hit = null;
+    ST.docs.forEach(function (d) { var f = d.fields || {}, a = typeof f.address === "string" && f.address ? f.address : typeof f.tokiShozai === "string" && f.tokiShozai ? f.tokiShozai + (typeof f.chiban === "string" && f.chiban && f.tokiShozai.indexOf(f.chiban) < 0 ? f.chiban : "") : ""; if (!hit && a) hit = a; });
+    return hit;
   }
   $("file").addEventListener("change", function () { var f = Array.prototype.slice.call(this.files); this.value = ""; if (f.length) readFiles(f); });
   var drop = $("drop");
@@ -1471,7 +1480,7 @@
   // ---------------------------------------------------------------- Googleドライブ（物件ノートと同じ部品・同じキー）
   var D = window.BukkenDrive, DRIVE_KEY = "fudosanDriveKey", driveStop = false;
   function savedKey() { try { return localStorage.getItem(DRIVE_KEY) || ""; } catch (e) { return ""; } }
-  function showKey() { var has = !!savedKey(); $("driveKeyInput").hidden = has; $("driveKeySaved").hidden = !has; }
+  function showKey() { var has = !!savedKey(); $("driveKeyInput").hidden = has; $("driveKeySaved").hidden = !has; if ($("driveBox")) driveBoxShow(); }
   function driveNote(t) { var li = document.createElement("li"); li.textContent = t; $("driveResult").appendChild(li); }
   $("driveSite").textContent = location.host + "/*";
   showKey();
@@ -1483,12 +1492,12 @@
     var parsed = D.parseLinks($("driveLinks").value); driveLast = $("driveLinks").value + "|" + (typed ? 1 : 0);
     if (!parsed.links.length) { st.textContent = "Googleドライブのリンクが見つかりません。"; return; }
     if (!key) { st.textContent = "Google APIキーを入力してください。"; return; }
-    btn.disabled = true; driveStop = false; $("driveStop").hidden = false; $("driveStop").disabled = false;
+    btn.disabled = true; driveStop = false; $("driveStop").hidden = false; $("driveStop").disabled = false; driveBoxShow();
     try {
       st.textContent = "リンク先を確認中…";
       var got = await D.collect(parsed.links, key), have = {}, added = 0, bad = [];
       got.errors.forEach(function (e) { driveNote("開けなかったリンク：" + e.message); });
-      if (typed && (got.errors.length < parsed.links.length || got.errors.some(function (e) { return e.status === 404; }))) { try { localStorage.setItem(DRIVE_KEY, typed); } catch (e) {} $("driveKey").value = ""; showKey(); }
+      if (typed && (got.errors.length < parsed.links.length || got.errors.some(function (e) { return e.status === 404; }))) { try { localStorage.setItem(DRIVE_KEY, typed); } catch (e) {} $("driveKey").value = ""; driveNeedKey = false; showKey(); }
       ST.docs.forEach(function (d) { if (d.driveId) have[d.driveId] = 1; });
       for (var i = 0; i < got.files.length && !driveStop; i++) {
         var f = got.files[i]; if (have[f.id]) continue;
@@ -1504,9 +1513,56 @@
       if (got.cut) driveNote("件数が多いため、最初の" + D.MAX_FILES + "件のみ読み込みました（残り" + got.cut + "件）");
       // 全部のリンクが開けなかったときは、その理由を上の段にも出す（「新しく読み込んだ資料はありません」だけだと、何が悪いか分からない）
       st.textContent = added ? added + "件を読み込みました。" : got.errors.length && !got.files.length ? "読み込めませんでした：" + got.errors[0].message : "新規の資料はありません。";
+      // リンクから読んだときは、資料の所在で地点まで自動で調べる（2026-12-12 SHUさん「リンクから住所など自動取得できるべき」）
+      if (added && !ST.pt) {
+        var hit = docAddress();
+        if (hit) { $("q").value = hit; search(hit); st.textContent = added + "件を読み込み、資料の所在「" + hit + "」で調べました。住居表示と異なる場合は所在地を修正して「調査する」を押してください。"; }
+        else st.textContent = added + "件を読み込みました。資料から所在を読み取れなかったため、所在地を入力してください。";
+      }
     } catch (e) { st.textContent = "読み込めませんでした：" + (e && e.message || e); }
-    finally { btn.disabled = false; $("driveStop").hidden = true; }
+    finally { btn.disabled = false; $("driveStop").hidden = true; driveBoxShow(); }
   });
+  // 箱を出すのは、キーを入れてもらうとき・読み込み中・読めなかった資料があるとき・「ドライブのリンク」を押したときだけ
+  var driveNeedKey = false, driveOpen = false;
+  function driveBoxShow() { var b = $("driveBox"); if (b) b.hidden = !((driveNeedKey || driveOpen) || $("driveResult").children.length || !$("driveStop").hidden); }
+  window.sxDriveOpen = function () { driveOpen = true; if (!savedKey()) driveNeedKey = true; driveBoxShow(); };
+  // 上の欄にリンクが入ったとき。前の物件の所在地・資料が残っていれば、消してから読み込む（新しいリンク＝新しい物件。同じ物件の資料が複数のリンクにあるときは、まとめて貼る）（2026-12-12 SHUさん「前の住所検索が残ってるのはおかしい」）
+  // 短縮リンク（bit.ly・share.google など）は、先に中継で行き先（drive.google.com のアドレス）に直してから読む（2026-12-12 SHUさん「短縮リンクでも対応できるように」）
+  function linkFlow(text) {
+    var parsed = D.parseLinks(text);
+    if (parsed.otherUrls && parsed.otherUrls.length && D.resolveShort) {
+      msg("短縮リンクの行き先を確認しています…");
+      $("fileStatusTop").textContent = "ドライブ：短縮リンクの行き先を確認しています…";
+      D.resolveShort(parsed.otherUrls).then(function (r) {
+        var full = r.urls.concat(text.match(/https?:\/\/[^\s<>"'（）「」、。]+/g) || []).join("\n");
+        if (!D.parseLinks(full).links.length) {
+          var why = r.errors.length ? r.errors[0].message : "Googleドライブのリンクが見つかりません";
+          msg("リンクを開けませんでした：" + why + "。Googleドライブの共有リンク（短縮リンク可）を貼り付けてください。", true);
+          $("fileStatusTop").textContent = "ドライブ：リンクを開けませんでした（" + why + "）";
+          return;
+        }
+        linkGo(full);
+      });
+      return;
+    }
+    if (!parsed.links.length) { msg("Googleドライブのリンクが見つかりません。", true); return; }
+    linkGo(text);
+  }
+  function linkGo(text) {
+    if (ST.pt || ST.q || ST.docs.length) {
+      try { sessionStorage.setItem("sateiPendingLink", text); } catch (e) { startDrive(text); return; }
+      ST = { q: "", pt: null, km: ST.km || "1", docs: [], coords: "" }; PREVIEW = {}; save(); try { localStorage.removeItem(PHOTO_KEY); } catch (e) {}
+      location.replace(location.pathname);   // 地図・表を前の物件の分から作りなおす
+      return;
+    }
+    startDrive(text);
+  }
+  function startDrive(text) {
+    $("q").value = ""; msg("Googleドライブのリンクから資料を読み込みます。");
+    $("driveLinks").value = text; driveLast = "";
+    if (!$("driveKey").value.trim() && !savedKey()) { $("driveKeyInput").hidden = false; $("driveKeySaved").hidden = true; driveNeedKey = true; driveBoxShow(); $("fileStatusTop").textContent = "ドライブ：APIキーが未保存です。下の欄にキーを貼り付けると読み込みを開始します。"; try { $("driveKey").focus({ preventScroll: true }); } catch (e) {} return; }
+    $("driveBtn").click(); driveBoxShow();
+  }
 
   // 貼り付けたら、そのまま読み込みを始める（2026-12-11 SHUさん「ドライブ貼り付けても反応ありません」。
   // 前は下の「リンクから読み込む」を押すまで何も起きなかった）。キーが無いときは、キーの欄へ案内する。
@@ -1517,8 +1573,8 @@
       var txt = $("driveLinks").value, st = $("driveStatus");
       if (!D.parseLinks(txt).links.length || $("driveBtn").disabled) return;
       if (!$("driveKey").value.trim() && !savedKey()) {
-        st.textContent = "APIキーが未保存です。下欄にキーを貼り付けると読み込みを開始します。";
-        $("driveKeyInput").hidden = false; try { $("driveKey").focus({ preventScroll: true }); } catch (e) {}
+        st.textContent = "APIキーが未保存です。下の欄にキーを貼り付けると読み込みを開始します。";
+        $("driveKeyInput").hidden = false; driveNeedKey = true; driveBoxShow(); try { $("driveKey").focus({ preventScroll: true }); } catch (e) {}
         return;
       }
       var sig = txt + "|" + ($("driveKey").value.trim() ? 1 : 0);
@@ -1530,6 +1586,8 @@
   $("driveLinks").addEventListener("input", driveAuto);
   $("driveKey").addEventListener("paste", driveAuto);
   $("driveKey").addEventListener("input", function () { if (this.value.trim().length >= 30) driveAuto(); });
+
+  (function () { var t = null; try { t = sessionStorage.getItem("sateiPendingLink"); sessionStorage.removeItem("sateiPendingLink"); } catch (e) {} if (t) setTimeout(function () { startDrive(t); }, 300); })();
 
   // ---------------------------------------------------------------- 消去・はじめ
   // 左の目次：いま見ている項目に印（画面だけ）

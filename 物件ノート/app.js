@@ -516,7 +516,14 @@
     var btn = this, st = $("driveStatus"), box = $("driveResult"), typed = $("driveKey").value.trim(), key = typed || savedKey();
     box.textContent = "";
     var parsed = D.parseLinks($("driveLinks").value);
-    if (!parsed.links.length) { st.textContent = "Googleドライブのリンクが見つかりません。フォルダかファイルのリンクを貼ってください。"; return; }
+    // 短縮リンク（bit.ly・share.google など）は、先に中継で行き先に直す（2026-12-12 SHUさん「短縮リンクでも対応できるように」）
+    if (parsed.otherUrls && parsed.otherUrls.length && D.resolveShort) {
+      st.textContent = "短縮リンクの行き先を確かめています…";
+      var rs = await D.resolveShort(parsed.otherUrls);
+      rs.errors.forEach(function (e) { driveNote("", "開けなかったリンク：" + e.url + "（" + e.message + "）"); });
+      if (rs.urls.length) parsed = D.parseLinks($("driveLinks").value + "\n" + rs.urls.join("\n"));
+    }
+    if (!parsed.links.length) { st.textContent = "Googleドライブのリンクが見つかりません。フォルダかファイルのリンクを貼ってください（短縮リンクも使えます）。"; return; }
     if (!key) { st.textContent = "Googleの鍵を入れてください。作り方は「鍵の作り方」にあります。"; return; }
     if (/\s/.test(key)) { st.textContent = "鍵に空白がまざっています。貼り直してください。"; return; }
     btn.disabled = true; driveStop = false; $("driveStop").hidden = false; $("driveStop").disabled = false;

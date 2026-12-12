@@ -140,12 +140,14 @@
   (function () {
     var src = document.getElementById("fileStatus"), dst = document.getElementById("fileStatusTop");
     if (src && dst) new MutationObserver(function () { dst.textContent = src.textContent; }).observe(src, { childList: true, characterData: true, subtree: true });
-    // ドライブのリンク：04 の入れ口まで移って、リンクの欄を開く（キーはこの端末に1回入れれば残る）
-    var dj = document.getElementById("driveJump"), box = document.getElementById("driveBox");
-    if (dj && box) dj.addEventListener("click", function () {
-      box.scrollIntoView({ block: "start" });   // ページが長いので、すべらせずにすぐ移る
-      box.classList.add("flash"); setTimeout(function () { box.classList.remove("flash"); }, 1600);
-      var ta = document.getElementById("driveLinks"); if (ta) setTimeout(function () { try { ta.focus({ preventScroll: true }); } catch (e) { ta.focus(); } }, 450);
+    // ドライブのリンク：下へ移らず、上の入力欄にそのまま貼れるようにする（2026-12-12 SHUさん「上のところで完結」）
+    var dj = document.getElementById("driveJump"), qi = document.getElementById("q"), bar = document.getElementById("searchBox");
+    if (dj && qi) dj.addEventListener("click", function () {
+      qi.placeholder = "ドライブのリンクを貼り付け";
+      try { qi.focus({ preventScroll: true }); } catch (e) { qi.focus(); }
+      if (bar) { bar.classList.add("flash"); setTimeout(function () { bar.classList.remove("flash"); }, 1600); }
+      if (window.sxDriveOpen) window.sxDriveOpen();
+      if (dst) dst.textContent = "ドライブ：上の欄にリンクを貼り付けると、資料を読み込み、資料の所在で地点まで調べます。";
     });
     var ds = document.getElementById("driveStatus");
     if (ds && dst) new MutationObserver(function () { if (ds.textContent) dst.textContent = "ドライブ：" + ds.textContent; }).observe(ds, { childList: true, characterData: true, subtree: true });
