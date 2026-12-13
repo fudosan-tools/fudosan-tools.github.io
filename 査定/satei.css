@@ -1385,3 +1385,22 @@ html[data-theme="light"] .sx-loc .leaflet-tile-pane { filter: saturate(.4); }
 .sx-search .sx-drive .sx-drive-act:not(:has(button:not([hidden]))) { display: none; }
 .sx-search .sx-drive .result:empty { display: none; }
 .sx-search .bar.flash { box-shadow: 0 0 0 3px var(--accent); transition: box-shadow .3s; }
+
+/* 保存した物件（2026-12-13） */
+.sx-search .sx-props-n:not(:empty) { margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--accent-weak); color: var(--accent); font-size: 11px; line-height: 18px; }
+.sx-props { margin: 8px 0 0; padding: 12px 14px; border: 1px solid var(--rule-strong); border-radius: 10px; background: var(--paper, #fff); }
+.sx-props-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.sx-props-h b { font-size: 14px; }
+.sx-props-note { color: var(--faint); font-size: 12px; margin-right: auto; }
+.sx-props .sx-att { display: inline-flex; align-items: center; height: 30px; padding: 0 11px; border: 1px solid var(--rule-strong); border-radius: 999px; background: transparent; color: var(--ink); font: 600 12px/1 var(--font); cursor: pointer; }
+.sx-props-list { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; }
+.sx-props-item { display: flex; align-items: stretch; gap: 6px; border-top: 1px solid var(--rule); }
+.sx-props-item:first-child { border-top: 0; }
+.sx-props-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 4px; border: 0; background: transparent; color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
+.sx-props-open:hover .t { color: var(--accent); }
+.sx-props-open .t { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.sx-props-open .m { color: var(--faint); font-size: 12px; }
+.sx-props-item.cur .t::before { content: "● "; color: var(--accent); }
+.sx-props-del { flex: none; align-self: center; height: 28px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 6px; background: transparent; color: var(--faint); font-size: 12px; cursor: pointer; }
+.sx-props-del:hover { color: #b3261e; border-color: #b3261e; }
+.sx-props-empty { color: var(--faint); font-size: 13px; padding: 6px 2px; }

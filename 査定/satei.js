@@ -18,12 +18,26 @@
   var ST = { q: "", pt: null, km: "1", docs: [], coords: "", rx: null };
   try { Object.assign(ST, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
   ST.docs = (ST.docs || []).filter(function (d) { return d && d.id; });
+  if (!ST.pid) ST.pid = "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);   // 物件ごとの記録の番号（props_store.js）
   var PREVIEW = {};   // 資料の1ページ目の画像（保存しない）
   function save() {
     try {
-      var o = { q: ST.q, pt: ST.pt, km: ST.km, coords: ST.coords, rx: ST.rx, gs: ST.gs, na: ST.na, noBldg: ST.noBldg, docs: ST.docs.map(function (d) { return Object.assign({}, d, { text: String(d.text || "").slice(0, 80000), again: (d.again || []).map(function (x) { return String(x).slice(0, 80000); }) }); }) };
+      var o = { pid: ST.pid, link: ST.link || "", q: ST.q, pt: ST.pt, km: ST.km, coords: ST.coords, rx: ST.rx, gs: ST.gs, na: ST.na, noBldg: ST.noBldg, docs: ST.docs.map(function (d) { return Object.assign({}, d, { text: String(d.text || "").slice(0, 80000), again: (d.again || []).map(function (x) { return String(x).slice(0, 80000); }) }); }) };
       localStorage.setItem(KEY, JSON.stringify(o));
+      propsMirror(o);
     } catch (e) { $("fileStatus").textContent = "端末の保存容量不足のため、読み取り結果を保存できません（画面を閉じると消去されます）。"; }
+  }
+
+  // 物件ごとの保存（この端末の中）。所在地・資料・リンクのどれかがあれば、一覧に残す
+  var propsTimer = 0;
+  function propsTitle(o) { return (o.pt && o.pt.label) || o.q || (o.gs && o.gs.addr) || ""; }
+  function propsMirror(o) {
+    if (!window.SateiProps || !(o.pt || (o.docs && o.docs.length) || o.link)) return;
+    clearTimeout(propsTimer);
+    propsTimer = setTimeout(function () {
+      var ph = null; try { ph = localStorage.getItem(PHOTO_KEY); } catch (e) {}
+      window.SateiProps.put({ id: o.pid, savedAt: Date.now(), title: propsTitle(o), link: o.link || "", docsN: (o.docs || []).length, st: o, photo: ph || null }).then(propsCount);
+    }, 600);
   }
 
   // ---------------------------------------------------------------- 地図
@@ -1551,18 +1565,66 @@
   function linkGo(text) {
     if (ST.pt || ST.q || ST.docs.length) {
       try { sessionStorage.setItem("sateiPendingLink", text); } catch (e) { startDrive(text); return; }
-      ST = { q: "", pt: null, km: ST.km || "1", docs: [], coords: "" }; PREVIEW = {}; save(); try { localStorage.removeItem(PHOTO_KEY); } catch (e) {}
+      ST = { pid: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), link: text, q: "", pt: null, km: ST.km || "1", docs: [], coords: "" }; PREVIEW = {}; save(); try { localStorage.removeItem(PHOTO_KEY); } catch (e) {}
       location.replace(location.pathname);   // 地図・表を前の物件の分から作りなおす
       return;
     }
     startDrive(text);
   }
   function startDrive(text) {
+    if (!ST.link) { ST.link = text; save(); }
     $("q").value = ""; msg("Googleドライブのリンクから資料を読み込みます。");
     $("driveLinks").value = text; driveLast = "";
     if (!$("driveKey").value.trim() && !savedKey()) { $("driveKeyInput").hidden = false; $("driveKeySaved").hidden = true; driveNeedKey = true; driveBoxShow(); $("fileStatusTop").textContent = "ドライブ：APIキーが未保存です。下の欄にキーを貼り付けると読み込みを開始します。"; try { $("driveKey").focus({ preventScroll: true }); } catch (e) {} return; }
     $("driveBtn").click(); driveBoxShow();
   }
+
+  // ---------------------------------------------------------------- 保存した物件の一覧
+  function propsDate(t) { var d = new Date(t); return (d.getMonth() + 1) + "/" + d.getDate() + " " + d.getHours() + ":" + ("0" + d.getMinutes()).slice(-2); }
+  function propsCount() {
+    if (!window.SateiProps) return;
+    window.SateiProps.list().then(function (a) { var n = $("propsN"); if (n) n.textContent = a.length ? String(a.length) : ""; if (!$("propsPanel").hidden) propsRender(a); });
+  }
+  function propsRender(a) {
+    var ol = $("propsList");
+    if (!a.length) { ol.innerHTML = '<li class="sx-props-empty">保存した物件はまだありません。所在地を調べるか、資料・ドライブのリンクを入れると自動で保存されます。</li>'; return; }
+    ol.innerHTML = a.map(function (r) {
+      var cur = r.id === ST.pid;
+      return '<li class="sx-props-item' + (cur ? ' cur' : '') + '"><button type="button" class="sx-props-open" data-pid="' + esc(r.id) + '">' +
+        '<span class="t">' + esc(r.title || (r.link ? "ドライブのリンク（所在地の読み取り前）" : "所在地なし")) + '</span>' +
+        '<span class="m">' + esc(propsDate(r.savedAt)) + '・資料' + (r.docsN || 0) + '件' + (r.link ? '・ドライブ' : '') + (cur ? '・表示中' : '') + '</span></button>' +
+        (cur ? '' : '<button type="button" class="sx-props-del" data-del="' + esc(r.id) + '" aria-label="この物件を一覧から削除">削除</button>') + '</li>';
+    }).join("");
+  }
+  function propsToggle(open) {
+    var p = $("propsPanel"); p.hidden = !open; $("propsBtn").setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) window.SateiProps.list().then(propsRender);
+  }
+  function propsFresh(rec) {   // 別の物件を開く／新しい物件：今の物件は一覧に残したまま、画面を作りなおす
+    save();
+    setTimeout(function () {
+      try {
+        if (rec) { localStorage.setItem(KEY, JSON.stringify(rec.st)); if (rec.photo) localStorage.setItem(PHOTO_KEY, rec.photo); else localStorage.removeItem(PHOTO_KEY); }
+        else { localStorage.setItem(KEY, JSON.stringify({ km: ST.km || "1" })); localStorage.removeItem(PHOTO_KEY); }
+      } catch (e) {}
+      location.replace(location.pathname);
+    }, 700);
+  }
+  if (window.SateiProps) {
+    $("propsBtn").addEventListener("click", function () { propsToggle($("propsPanel").hidden); });
+    $("propsClose").addEventListener("click", function () { propsToggle(false); });
+    $("propsNew").addEventListener("click", function () { propsFresh(null); });
+    $("propsList").addEventListener("click", function (e) {
+      var o = e.target.closest("[data-pid]"), d = e.target.closest("[data-del]");
+      if (d) { if (confirm("この物件を一覧から削除しますか？（この端末の記録が消えます）")) window.SateiProps.del(d.getAttribute("data-del")).then(propsCount); return; }
+      if (!o) return;
+      var id = o.getAttribute("data-pid");
+      if (id === ST.pid) { propsToggle(false); return; }
+      window.SateiProps.get(id).then(function (rec) { if (rec && rec.st) propsFresh(rec); });
+    });
+    propsCount();
+    if (ST.pt || ST.docs.length || ST.link) save();   // いま開いている物件も一覧に入れる
+  } else { $("propsBtn").hidden = true; }
 
   // 貼り付けたら、そのまま読み込みを始める（2026-12-11 SHUさん「ドライブ貼り付けても反応ありません」。
   // 前は下の「リンクから読み込む」を押すまで何も起きなかった）。キーが無いときは、キーの欄へ案内する。

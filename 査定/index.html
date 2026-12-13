@@ -118,8 +118,8 @@
   table.gaiyou tr.grp th { background: var(--sheet, #f3f1ec); color: var(--ink); font-weight: 700; text-align: left; letter-spacing: .05em; }
   /* 見た目の作り・印刷（レポートの形）は satei.css */
 </style>
-<link rel="stylesheet" href="satei.css?v=6069f4d7">
-<script id="ftAutoUpd">(function(){var V="cadfe9b01a",R="../version.json";function chk(){if(!window.fetch)return;fetch(R+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.v||j.v===V)return;try{if(sessionStorage.getItem("ftUpd")===j.v)return;sessionStorage.setItem("ftUpd",j.v)}catch(e){}var u=new URL(location.href);u.searchParams.set("_v",j.v);location.replace(u.toString())}).catch(function(){})}chk();document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});window.addEventListener("pageshow",function(e){if(e.persisted)chk()})})();</script>
+<link rel="stylesheet" href="satei.css?v=cbd26d9a">
+<script id="ftAutoUpd">(function(){var V="9fc9401660",R="../version.json";function chk(){if(!window.fetch)return;fetch(R+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.v||j.v===V)return;try{if(sessionStorage.getItem("ftUpd")===j.v)return;sessionStorage.setItem("ftUpd",j.v)}catch(e){}var u=new URL(location.href);u.searchParams.set("_v",j.v);location.replace(u.toString())}).catch(function(){})}chk();document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});window.addEventListener("pageshow",function(e){if(e.persisted)chk()})})();</script>
 </head>
 <body class="sx">
 <nav class="toolnav" data-current="satei"></nav>
@@ -146,11 +146,18 @@
             <span class="bar-docs-h">物件資料<small>（任意）</small></span>
             <label class="sx-att" for="file" title="謄本・公図・測量図・評価証明・マイソクなど（PDF・写真・複数可）"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M20.5 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>ファイル・写真</label>
             <button type="button" class="sx-att" id="driveJump"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>ドライブのリンク</button>
+            <button type="button" class="sx-att" id="propsBtn" aria-controls="propsPanel" aria-expanded="false"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 5.5h16M4 12h16M4 18.5h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>保存した物件<b class="sx-props-n" id="propsN"></b></button>
             <a class="sx-docs-n" href="#s4" id="docLinkTop"><b id="docCountTop">0</b>件</a>
             <span class="bar-docs-t" id="barDropTxt">謄本・公図・測量図・評価証明・マイソク等（ドラッグ可）</span>
           </div>
         </div>
       </form>
+      <!-- 保存した物件（2026-12-13 SHUさん「物件を保存するシステムがない」）。この端末の中に物件ごとに残す -->
+      <section class="sx-props no-print" id="propsPanel" hidden aria-label="保存した物件">
+        <div class="sx-props-h"><b>保存した物件</b><span class="sx-props-note">この端末に保存（物件ごと）</span>
+          <button type="button" class="sx-att" id="propsNew">新しい物件</button><button type="button" class="sx-att" id="propsClose">閉じる</button></div>
+        <ol class="sx-props-list" id="propsList"></ol>
+      </section>
       <!-- ドライブのリンクは上の入力欄に貼る（2026-12-12 SHUさん「リンク貼り付けるところは上にあるのでそのまま上で完結」「二つあること自体無駄」）。
            ここはキーの入力と、読めなかった資料の一覧だけを出す -->
       <section class="drive sx-drive no-print" id="driveBox" hidden>
@@ -444,7 +451,8 @@
 <script src="rentan_core.js?v=57d25388"></script>
 <script src="rent_est.js?v=0d07269a"></script>
 <script src="reader.js?v=15a10da6"></script>
-<script src="satei.js?v=d2c79d8c"></script>
+<script src="props_store.js?v=d0e0c55a"></script>
+<script src="satei.js?v=d7c1e401"></script>
 <script src="satei_ui.js?v=d46ca99c"></script>
 <script src="pdf_make.js?v=361e927c"></script>
 </body>
