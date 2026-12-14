@@ -1494,14 +1494,33 @@
   // ---------------------------------------------------------------- Googleドライブ（物件ノートと同じ部品・同じキー）
   var D = window.BukkenDrive, DRIVE_KEY = "fudosanDriveKey", driveStop = false;
   function savedKey() { try { return localStorage.getItem(DRIVE_KEY) || ""; } catch (e) { return ""; } }
-  function showKey() { var has = !!savedKey(); $("driveKeyInput").hidden = has; $("driveKeySaved").hidden = !has; if ($("driveBox")) driveBoxShow(); }
+  // ログイン中（account.js）は、本人の Google アカウントの許可でドライブを読む（APIキーは要らない）
+  function acct() { var A = window.SateiAccount; return A && A.user ? A : null; }
+  function showKey() {
+    var has = !!savedKey(), ac = !!acct();
+    $("driveKeyInput").hidden = has || ac; $("driveKeySaved").hidden = !has || ac;
+    if ($("driveAcc")) $("driveAcc").hidden = !ac;
+    if ($("driveBox")) driveBoxShow();
+  }
+  window.sxAccChanged = function () { showKey(); };
   function driveNote(t) { var li = document.createElement("li"); li.textContent = t; $("driveResult").appendChild(li); }
   $("driveSite").textContent = location.host + "/*";
   showKey();
   $("driveKeyDel").addEventListener("click", function () { try { localStorage.removeItem(DRIVE_KEY); } catch (e) {} showKey(); $("driveStatus").textContent = "APIキーを削除しました。"; });
+  $("driveAccBtn").addEventListener("click", async function () {
+    var b = this; b.disabled = true;
+    try { await window.SateiAccount.askDrive(); showKey(); $("driveBtn").click(); }
+    catch (e) { if (!/popup-closed|cancelled-popup/.test(String(e && e.code))) $("driveStatus").textContent = "許可を取れませんでした：" + (e && (e.code || e.message) || e); }
+    finally { b.disabled = false; }
+  });
   $("driveStop").addEventListener("click", function () { driveStop = true; this.disabled = true; $("driveStatus").textContent = "読み込み中の資料の完了後に中止します。"; });
   $("driveBtn").addEventListener("click", async function () {
-    var btn = this, st = $("driveStatus"), typed = $("driveKey").value.trim(), key = typed || savedKey();
+    var btn = this, st = $("driveStatus"), typed = $("driveKey").value.trim(), key = typed || savedKey(), ac = acct();
+    if (ac && !typed) {
+      var tk = ac.driveToken();
+      if (tk) key = "Bearer " + tk;
+      else if (!key) { st.textContent = "ドライブの読み取りの許可が切れています。「Googleで許可して読み込む」を押してください。"; driveNeedKey = true; driveBoxShow(); $("fileStatusTop").textContent = "ドライブ：Googleの許可が必要です（下の「Googleで許可して読み込む」）"; return; }
+    }
     $("driveResult").textContent = "";
     var parsed = D.parseLinks($("driveLinks").value); driveLast = $("driveLinks").value + "|" + (typed ? 1 : 0);
     if (!parsed.links.length) { st.textContent = "Googleドライブのリンクが見つかりません。"; return; }
@@ -1575,12 +1594,13 @@
     if (!ST.link) { ST.link = text; save(); }
     $("q").value = ""; msg("Googleドライブのリンクから資料を読み込みます。");
     $("driveLinks").value = text; driveLast = "";
-    if (!$("driveKey").value.trim() && !savedKey()) { $("driveKeyInput").hidden = false; $("driveKeySaved").hidden = true; driveNeedKey = true; driveBoxShow(); $("fileStatusTop").textContent = "ドライブ：APIキーが未保存です。下の欄にキーを貼り付けると読み込みを開始します。"; try { $("driveKey").focus({ preventScroll: true }); } catch (e) {} return; }
+    if (!$("driveKey").value.trim() && !savedKey() && !acct()) { $("driveKeyInput").hidden = false; $("driveKeySaved").hidden = true; driveNeedKey = true; driveBoxShow(); $("fileStatusTop").textContent = "ドライブ：APIキーが未保存です。下の欄にキーを貼り付けると読み込みを開始します。"; try { $("driveKey").focus({ preventScroll: true }); } catch (e) {} return; }
     $("driveBtn").click(); driveBoxShow();
   }
 
   // ---------------------------------------------------------------- 保存した物件の一覧
   function propsDate(t) { var d = new Date(t); return (d.getMonth() + 1) + "/" + d.getDate() + " " + d.getHours() + ":" + ("0" + d.getMinutes()).slice(-2); }
+  window.sxPropsRefresh = function () { propsCount(); };
   function propsCount() {
     if (!window.SateiProps) return;
     window.SateiProps.list().then(function (a) { var n = $("propsN"); if (n) n.textContent = a.length ? String(a.length) : ""; if (!$("propsPanel").hidden) propsRender(a); });
@@ -1634,7 +1654,7 @@
     driveTimer = setTimeout(function () {
       var txt = $("driveLinks").value, st = $("driveStatus");
       if (!D.parseLinks(txt).links.length || $("driveBtn").disabled) return;
-      if (!$("driveKey").value.trim() && !savedKey()) {
+      if (!$("driveKey").value.trim() && !savedKey() && !acct()) {
         st.textContent = "APIキーが未保存です。下の欄にキーを貼り付けると読み込みを開始します。";
         $("driveKeyInput").hidden = false; driveNeedKey = true; driveBoxShow(); try { $("driveKey").focus({ preventScroll: true }); } catch (e) {}
         return;

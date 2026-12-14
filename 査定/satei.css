@@ -1404,3 +1404,30 @@ html[data-theme="light"] .sx-loc .leaflet-tile-pane { filter: saturate(.4); }
 .sx-props-del { flex: none; align-self: center; height: 28px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 6px; background: transparent; color: var(--faint); font-size: 12px; cursor: pointer; }
 .sx-props-del:hover { color: #b3261e; border-color: #b3261e; }
 .sx-props-empty { color: var(--faint); font-size: 13px; padding: 6px 2px; }
+
+/* ---- ログイン（2026-12-14）・代理査定（管理者のみ） ---- */
+.sx-top { position: relative; }
+.sx-acc { margin-left: auto; display: flex; align-items: center; gap: 8px; align-self: flex-start; }
+.sx-acc-who { font: 600 12px/1.3 var(--font); color: var(--muted, #666); max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-acc-btn { height: 30px; padding: 0 12px; border: 1px solid var(--rule-strong); border-radius: 999px; background: var(--paper, #fff); color: var(--ink); font: 600 12px/1 var(--font); cursor: pointer; white-space: nowrap; }
+.sx-acc-btn:hover { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 640px) { .sx-acc { position: absolute; top: 0; right: 0; } .sx-acc-who { display: none; } }
+.dairi { margin: 28px 0; padding: 18px; border: 1.5px solid var(--accent); border-radius: 10px; }
+.dairi h2 { margin-top: 0; }
+.dairi-tag { margin-left: 8px; font: 600 11px/1 var(--font); color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 3px 8px; vertical-align: middle; }
+.dairi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 14px; margin: 12px 0; }
+.dairi-f { display: flex; flex-direction: column; gap: 4px; font: 600 12px/1.3 var(--font); }
+.dairi-f input, .dairi-f select { height: 34px; padding: 0 8px; border: 1px solid var(--rule-strong); border-radius: 6px; font: 14px/1 var(--font); background: var(--paper, #fff); color: var(--ink); }
+.dairi-flags { border: 1px solid var(--rule); border-radius: 8px; margin: 10px 0; padding: 8px 12px; }
+.dairi-flags legend { font: 700 12px/1 var(--font); padding: 0 4px; }
+.dairi-ck { display: inline-flex; align-items: center; gap: 5px; margin: 4px 14px 4px 0; font-size: 13px; }
+.dairi-out { margin-top: 16px; }
+.dairi-big { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.dairi-big > div { flex: 1 1 160px; border: 1px solid var(--rule-strong); border-radius: 8px; padding: 10px 12px; }
+.dairi-big span { display: block; font: 600 12px/1.3 var(--font); color: var(--muted, #666); }
+.dairi-big b { display: block; font: 700 22px/1.3 var(--font); color: var(--accent); }
+.dairi-tb { width: 100%; border-collapse: collapse; font-size: 14px; }
+.dairi-tb th, .dairi-tb td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.dairi-tb th { width: 13em; font-weight: 600; }
+.dairi-warn { color: #b5452b; font-weight: 700; }
+.sx-acc[hidden], .dairi[hidden], .dairi-form[hidden], .dairi-set[hidden] { display: none !important; }

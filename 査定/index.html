@@ -118,8 +118,8 @@
   table.gaiyou tr.grp th { background: var(--sheet, #f3f1ec); color: var(--ink); font-weight: 700; text-align: left; letter-spacing: .05em; }
   /* 見た目の作り・印刷（レポートの形）は satei.css */
 </style>
-<link rel="stylesheet" href="satei.css?v=cbd26d9a">
-<script id="ftAutoUpd">(function(){var V="9fc9401660",R="../version.json";function chk(){if(!window.fetch)return;fetch(R+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.v||j.v===V)return;try{if(sessionStorage.getItem("ftUpd")===j.v)return;sessionStorage.setItem("ftUpd",j.v)}catch(e){}var u=new URL(location.href);u.searchParams.set("_v",j.v);location.replace(u.toString())}).catch(function(){})}chk();document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});window.addEventListener("pageshow",function(e){if(e.persisted)chk()})})();</script>
+<link rel="stylesheet" href="satei.css?v=b44edafe">
+<script id="ftAutoUpd">(function(){var V="0a0f125a9e",R="../version.json";function chk(){if(!window.fetch)return;fetch(R+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.v||j.v===V)return;try{if(sessionStorage.getItem("ftUpd")===j.v)return;sessionStorage.setItem("ftUpd",j.v)}catch(e){}var u=new URL(location.href);u.searchParams.set("_v",j.v);location.replace(u.toString())}).catch(function(){})}chk();document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});window.addEventListener("pageshow",function(e){if(e.persisted)chk()})})();</script>
 </head>
 <body class="sx">
 <nav class="toolnav" data-current="satei"></nav>
@@ -177,6 +177,7 @@
           </details>
         </div>
         <p class="small" id="driveKeySaved" hidden>APIキー：この端末に保存済み <button type="button" class="btn" id="driveKeyDel">キーを削除</button></p>
+        <p class="small" id="driveAcc" hidden>ログイン中のGoogleアカウントの権限で読み込みます（読み取りのみ）。 <button type="button" class="btn" id="driveAccBtn">Googleで許可して読み込む</button></p>
         <p class="sx-drive-act"><button type="button" class="btn" id="driveBtn" hidden>読み込む</button><button type="button" class="btn" id="driveStop" hidden>中止</button></p>
         <p class="status" id="driveStatus" aria-live="polite" hidden></p>
         <ul class="result" id="driveResult"></ul>
@@ -442,7 +443,7 @@
 <script src="../マイソク/parse.js?v=765587a2"></script>
 <script src="../物件ノート/touki.js?v=0c3b7b91"></script>
 <script src="../物件ノート/extract.js?v=d38e87e0"></script>
-<script src="../物件ノート/drive.js?v=3004c447"></script>
+<script src="../物件ノート/drive.js?v=45b79ca6"></script>
 <script src="../物件調査/survey_core.js?v=5dacac59"></script>
 <script src="../接道/setsudou.js?v=b504f71e"></script>
 <script src="../相場マップ試作/web/walkroute.js?v=c01d4139"></script>
@@ -452,8 +453,10 @@
 <script src="rent_est.js?v=0d07269a"></script>
 <script src="reader.js?v=15a10da6"></script>
 <script src="props_store.js?v=d0e0c55a"></script>
-<script src="satei.js?v=d7c1e401"></script>
+<script src="../共通/firebase_config.js?v=dea1eab3"></script>
+<script src="satei.js?v=d50e556e"></script>
 <script src="satei_ui.js?v=d46ca99c"></script>
 <script src="pdf_make.js?v=361e927c"></script>
+<script type="module" src="account.js?v=f3f7892a"></script>
 </body>
 </html>

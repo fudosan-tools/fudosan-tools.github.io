@@ -78,7 +78,7 @@
 
   async function ask(url, key, opts) {
     opts = opts || {};
-    var fetcher = opts.fetch || (typeof fetch === "function" ? fetch.bind(globalThis) : null), headers = { "X-Goog-Api-Key": key };
+    var fetcher = opts.fetch || (typeof fetch === "function" ? fetch.bind(globalThis) : null), headers = /^Bearer /.test(String(key)) ? { Authorization: key } : { "X-Goog-Api-Key": key };   // ログインした人の通行証（Bearer）か、APIキー
     if (opts.resourceKey && opts.id) headers["X-Goog-Drive-Resource-Keys"] = opts.id + "/" + opts.resourceKey;
     for (var n = 0; ; n++) {
       var r;
