@@ -24,10 +24,11 @@
     try {
       var o = { pid: ST.pid, link: ST.link || "", q: ST.q, pt: ST.pt, km: ST.km, coords: ST.coords, rx: ST.rx, gs: ST.gs, na: ST.na, noBldg: ST.noBldg, docs: ST.docs.map(function (d) { return Object.assign({}, d, { text: String(d.text || "").slice(0, 80000), again: (d.again || []).map(function (x) { return String(x).slice(0, 80000); }) }); }) };
       localStorage.setItem(KEY, JSON.stringify(o));
-      propsMirror(o);
+      propsMirror(o); newTopShow();
     } catch (e) { $("fileStatus").textContent = "端末の保存容量不足のため、読み取り結果を保存できません（画面を閉じると消去されます）。"; }
   }
 
+  function newTopShow() { var b = document.getElementById("newTop"); if (b) b.hidden = !(ST.pt || ST.docs.length || ST.link); }
   // 物件ごとの保存（この端末の中）。所在地・資料・リンクのどれかがあれば、一覧に残す
   var propsTimer = 0;
   function propsTitle(o) { return (o.pt && o.pt.label) || o.q || (o.gs && o.gs.addr) || ""; }
@@ -65,9 +66,28 @@
   // ---------------------------------------------------------------- 住所検索（国土地理院）
   var PREF_RE = /^(北海道|青森県|岩手県|宮城県|秋田県|山形県|福島県|茨城県|栃木県|群馬県|埼玉県|千葉県|東京都|神奈川県|新潟県|富山県|石川県|福井県|山梨県|長野県|岐阜県|静岡県|愛知県|三重県|滋賀県|京都府|大阪府|兵庫県|奈良県|和歌山県|鳥取県|島根県|岡山県|広島県|山口県|徳島県|香川県|愛媛県|高知県|福岡県|佐賀県|長崎県|熊本県|大分県|宮崎県|鹿児島県|沖縄県)/;
   function msg(t, err) { var m = $("searchMsg"); m.textContent = t; m.classList.toggle("err", !!err); }
+  // 前の物件の資料が残っているときに、別の所在地を調べた場合は「新しい物件にするか」を聞く
+  // （2026-12-16 SHUさん「物件資料添付した後の保存やクリアがないと、ずっと住所打っても資料のデータが優先されてしまう」）
+  function townKey(t) {
+    t = half(String(t || "")).replace(/\s|　/g, "").replace(PREF_RE, "").replace(/大字|字/g, "");
+    var m = t.search(/[0-9]/); return m > 0 ? t.slice(0, m) : t;
+  }
+  function sameTown(a, b) { a = townKey(a); b = townKey(b); return !!a && !!b && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0); }
+  function oldProperty(q) {
+    if (!(ST.docs.length || ST.link)) return false;
+    var known = [ST.q, docAddress(), ST.pt && ST.pt.label !== "地図で指定した地点" ? ST.pt.label : ""].filter(Boolean);
+    if (!known.length) return false;
+    return !known.some(function (k) { return sameTown(q, k); });
+  }
   function search(q) {
     q = String(q || "").trim();
     if (!q) { msg("所在地を入力してください。", true); return; }
+    if (oldProperty(q)) {
+      var was = (ST.pt && ST.pt.label) || docAddress() || ST.q || "前の物件";
+      if (confirm("読み込み済みの物件資料（" + ST.docs.length + "件）は「" + was + "」のものです。\n\n" +
+        "［OK］新しい物件として「" + q + "」を調査します。資料と入力は空になります（今の物件は「保存した物件」に残ります）。\n" +
+        "［キャンセル］資料を残したまま、この所在地で調べなおします（同じ物件の所在地の修正）。")) { propsFresh(null, q); return; }
+    }
     ST.q = q; save();
     msg("国土地理院の住所検索で検索中です。");
     (window.SURVEY_INDEX ? Promise.resolve() : script("../物件調査/data/tiles/index.js").catch(function () {})).then(function () { return fetch("https://msearch.gsi.go.jp/address-search/AddressSearch?q=" + encodeURIComponent(q))
@@ -1620,8 +1640,10 @@
     var p = $("propsPanel"); p.hidden = !open; $("propsBtn").setAttribute("aria-expanded", open ? "true" : "false");
     if (open) window.SateiProps.list().then(propsRender);
   }
-  function propsFresh(rec) {   // 別の物件を開く／新しい物件：今の物件は一覧に残したまま、画面を作りなおす
+  function propsFresh(rec, nextQ) {   // 別の物件を開く／新しい物件：今の物件は一覧に残したまま、画面を作りなおす（nextQ＝作りなおしたあとに調べる所在地）
     save();
+    if (nextQ) { try { sessionStorage.setItem("sateiPendingQ", nextQ); } catch (e) {} }
+    msg("今の物件を「保存した物件」に保存して、新しい物件の画面に切り替えます…");
     setTimeout(function () {
       try {
         if (rec) { localStorage.setItem(KEY, JSON.stringify(rec.st)); if (rec.photo) localStorage.setItem(PHOTO_KEY, rec.photo); else localStorage.removeItem(PHOTO_KEY); }
@@ -1634,6 +1656,7 @@
     $("propsBtn").addEventListener("click", function () { propsToggle($("propsPanel").hidden); });
     $("propsClose").addEventListener("click", function () { propsToggle(false); });
     $("propsNew").addEventListener("click", function () { propsFresh(null); });
+    $("newTop").addEventListener("click", function () { propsFresh(null); });
     $("propsList").addEventListener("click", function (e) {
       var o = e.target.closest("[data-pid]"), d = e.target.closest("[data-del]");
       if (d) { if (confirm("この物件を一覧から削除しますか？（この端末の記録が消えます）")) window.SateiProps.del(d.getAttribute("data-del")).then(propsCount); return; }
@@ -1644,7 +1667,7 @@
     });
     propsCount();
     if (ST.pt || ST.docs.length || ST.link) save();   // いま開いている物件も一覧に入れる
-  } else { $("propsBtn").hidden = true; }
+  } else { $("propsBtn").hidden = true; $("newTop").addEventListener("click", function () { $("resetAll").click(); }); }
 
   // 貼り付けたら、そのまま読み込みを始める（2026-12-11 SHUさん「ドライブ貼り付けても反応ありません」。
   // 前は下の「リンクから読み込む」を押すまで何も起きなかった）。キーが無いときは、キーの欄へ案内する。
@@ -1688,6 +1711,8 @@
   segOn();
   msg("所在地を入力してください。");
   var qp = new URLSearchParams(location.search).get("q");
+  if (!qp) { try { qp = sessionStorage.getItem("sateiPendingQ"); sessionStorage.removeItem("sateiPendingQ"); } catch (e) {} }
+  newTopShow();
   if (qp) { $("q").value = qp; search(qp); }
   else if (ST.pt) { $("q").value = ST.q || ""; msg("前回の査定地点：" + ST.pt.label); drawPin(); fitRing(); run(); }
   renderDocs();

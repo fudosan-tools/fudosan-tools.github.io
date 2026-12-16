@@ -1431,3 +1431,6 @@ html[data-theme="light"] .sx-loc .leaflet-tile-pane { filter: saturate(.4); }
 .dairi-tb th { width: 13em; font-weight: 600; }
 .dairi-warn { color: #b5452b; font-weight: 700; }
 .sx-acc[hidden], .dairi[hidden], .dairi-form[hidden], .dairi-set[hidden] { display: none !important; }
+
+/* 上の「保存して新しい物件」（2026-12-16） */
+.sx-search .sx-att.sx-new[hidden] { display: none !important; }
