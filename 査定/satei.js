@@ -142,8 +142,34 @@
     soubaRun(my);
     kotsuRun(my);
     rentanRun(my, false);
+    shuhenRun(my);
     $("toMap").href = "../相場マップ試作/web/index.html";
   }
+  // ---------------------------------------------------------------- 3-4 周辺施設（../周辺施設/shuhen.js）
+  var SHU = { r: 1000, res: null };
+  async function shuhenRun(my, fresh) {
+    var el = $("shuhen"); if (!el || !window.SHUHEN || !ST.pt) return;
+    el.innerHTML = '<p class="muted">周辺の施設を調べています…</p>'; SHU.res = null; CUR.shuhen = null;
+    var res;
+    try { res = await SHUHEN.collect(ST.pt.lat, ST.pt.lng, { base: "../周辺施設/", radius: 1000, fresh: !!fresh }); }
+    catch (e) { if (my === seq) el.innerHTML = '<p class="note alert">周辺施設を読み込めませんでした（' + esc(e.message) + "）。</p>"; return; }
+    if (my !== seq) return;
+    SHU.res = res; CUR.shuhen = res; shuhenDraw();
+  }
+  function shuhenDraw() {
+    var el = $("shuhen"); if (!SHU.res || !el) return;
+    SHUHEN.render(el, SHU.res, { radius: SHU.r, onRetry: function () { shuhenRun(seq, true); } });
+    var c = SHUHEN.cemeteryAdjacent(SHU.res);
+    if (c) el.insertAdjacentHTML("afterbegin", '<p class="note caution"><b>隣接する墓地の可能性</b>：' + (c.d === 0 ? "調査地点が" + esc(c.name || "墓地") + "の敷地の中にあります（検索点の位置のため、物件の位置を地図で指定しなおしてください）" : esc(c.name || "墓地") + "の敷地まで" + esc(SHUHEN.dTxt(c.d, c.area))) +
+      "。墓地に接する宅地は、相続税の評価で「利用価値が著しく低下している宅地」として10%の減額が認められる場合があります（国税庁 タックスアンサー No.4617）。道路をはさむ場合は一般に対象外です。査定額には自動で反映していません（地点の位置は検索点のため、現地で接道・隣地を確認）。</p>");
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#shuSeg button"), function (b) {
+    b.addEventListener("click", function () {
+      SHU.r = +b.getAttribute("data-r");
+      Array.prototype.forEach.call(document.querySelectorAll("#shuSeg button"), function (x) { x.classList.toggle("on", x === b); });
+      shuhenDraw();
+    });
+  });
   var CUR = { sv: null, souba: null };
   function isChosei() { return !!(CUR.sv && CUR.sv.kuiki && CUR.sv.kuiki.code === 23); }
 

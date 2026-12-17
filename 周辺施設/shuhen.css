@@ -1,0 +1,58 @@
+/* 周辺施設（shuhen.js）の見た目。色は使う側のページの変数に合わせる */
+.shu-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; }
+.shu-kpi { border: 1px solid var(--rule, #ddd); border-radius: 6px; padding: 8px 12px; background: var(--sheet, #fff); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.shu-kpi .h { font-size: 12px; color: var(--muted, #777); }
+.shu-kpi .v { font-size: 18px; font-weight: 700; font-family: var(--num, inherit); font-variant-numeric: tabular-nums; }
+.shu-kpi .s { font-size: 12px; color: var(--ink-2, #555); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shu-kpi.warn { border-color: var(--alert-dot, #ec6b7a); }
+.shu-kpi.warn .v { color: var(--alert, #c33); }
+.shu-map { height: 360px; border: 1px solid var(--rule, #ddd); border-radius: 6px; margin: 0 0 6px; }
+.shu-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted, #777); margin: 0 0 12px; }
+.shu-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.shu-legend i.ring { border: 1px dashed var(--muted, #777); background: none; border-radius: 50%; }
+.shu-pin { background: #ec6b7a; color: #fff; border: 1.5px solid #fff; border-radius: 50%; font: 700 11px/17px var(--num, sans-serif); text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.shu-pin span { display: block; }
+.shu-no { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; border-radius: 50%; background: #ec6b7a; color: #fff; font-size: 11px; font-weight: 700; text-align: center; margin-right: 6px; vertical-align: 1px; }
+table.shu td .s { display: block; font-size: 12px; color: var(--muted, #777); font-weight: 400; }
+table.shu td.num { white-space: nowrap; }
+table.shu.ken td:last-child { min-width: 220px; }
+.shu-rule { font-size: 13px; padding: 2px 0 2px 8px; border-left: 3px solid var(--caution-dot, #eaa03f); margin: 2px 0; }
+.shu-rule.alert { border-left-color: var(--alert-dot, #ec6b7a); }
+.shu-rule.info { border-left-color: var(--rule-strong, #999); }
+.shu-rule + .shu-rule { margin-top: 6px; }
+.shu-more > summary { cursor: pointer; font-size: 12px; color: var(--accent, #2a7); list-style: none; margin-top: 2px; }
+.shu-more > summary::-webkit-details-marker { display: none; }
+.shu-more > summary::before { content: "＋ "; }
+.shu-more[open] > summary::before { content: "－ "; }
+.shu-more > div { font-size: 13px; padding: 2px 0; }
+.shu-more > div .s { display: inline; margin-left: 6px; }
+.shu-src { margin-top: 10px; line-height: 1.6; }
+.shu-ctl { display: flex; gap: 10px; align-items: center; margin: 0 0 8px; flex-wrap: wrap; }
+@media screen and (max-width: 640px) {
+  .shu-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shu-map { height: 300px; }
+  /* スマホ：1件を2〜3行の詰めたカードに（種類・名前を左、距離を右） */
+  table.shu, table.shu tbody, table.shu td { display: block; width: auto !important; }
+  table.shu thead { display: none; }
+  table.shu tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; border-bottom: 1px solid var(--rule, #ddd); padding: 7px 2px; }
+  table.shu td { border: 0 !important; padding: 0 !important; text-align: left !important; }
+  table.shu td:nth-child(1) { grid-column: 1; grid-row: 1; font-size: 12px; color: var(--muted, #777); }
+  table.shu td:nth-child(1) .s { display: inline; margin-left: 6px; }
+  table.shu td:nth-child(2) { grid-column: 1; grid-row: 2; font-size: 14px; }
+  table.shu td:nth-child(3) { grid-column: 2; grid-row: 1 / span 2; align-self: center; text-align: right !important; font-weight: 700; font-size: 14px; }
+  table.shu td:nth-child(3) .s { font-weight: 400; font-size: 11px; }
+  table.shu.benri td:nth-child(4) { grid-column: 2; grid-row: 3; text-align: right !important; font-size: 11px; color: var(--muted, #777); }
+  table.shu.benri td:nth-child(4)::before { content: "半径内 "; }
+  table.shu.ken td:nth-child(4) { grid-column: 1 / -1; grid-row: 3; min-width: 0; margin-top: 4px; }
+  table.shu.ken td.nonote { display: none; }
+  table.shu .shu-no { width: 16px; min-width: 16px; height: 16px; line-height: 16px; font-size: 10px; }
+}
+@media print {
+  .shu-map { height: 70mm; }
+  .shu-more { display: none; }
+  .shu-sum { grid-template-columns: repeat(4, 1fr); }
+  .shu-retry { display: none; }
+}
+.ken-more > summary { font-size: 13px; padding: 6px 0; }
+.ken-more .tablewrap { margin-top: 4px; }
+@media print { .ken-more { display: block; } .ken-more > summary { display: none; } .ken-more::details-content { content-visibility: visible; display: contents; } }
