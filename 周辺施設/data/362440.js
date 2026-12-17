@@ -1,1 +1,1 @@
-window.SHUHEN_TILES=window.SHUHEN_TILES||{};window.SHUHEN_TILES["362440"]=[[24.35949,124.12301,"cl","八重山厚生園    医務室","精神科・内科"],[24.36258,124.12055,"cl","下地第２脳神経外科","脳神経外科・外科・整形外科・リハビリテーション科…"]];
+window.SHUHEN_TILES=window.SHUHEN_TILES||{};window.SHUHEN_TILES["362440"]=[[24.36258,124.12055,"cl","下地第２脳神経外科","脳神経外科・外科・整形外科・リハビリテーション科…"]];

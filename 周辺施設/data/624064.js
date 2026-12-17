@@ -1,1 +1,1 @@
-window.SHUHEN_TILES=window.SHUHEN_TILES||{};window.SHUHEN_TILES["624064"]=[[41.85449,140.61398,"cl","地域密着型特別養護老人ホームはまなすの里医務室","内"],[41.88052,140.61775,"cl","美ケ丘敬楽荘医務室","内"],[41.88097,140.61695,"cl","ふじの診療所","精・神内"]];
+window.SHUHEN_TILES=window.SHUHEN_TILES||{};window.SHUHEN_TILES["624064"]=[[41.88097,140.61695,"cl","ふじの診療所","精・神内"]];

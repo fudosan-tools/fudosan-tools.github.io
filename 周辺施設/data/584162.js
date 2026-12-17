@@ -1,1 +1,1 @@
-window.SHUHEN_TILES=window.SHUHEN_TILES||{};window.SHUHEN_TILES["584162"]=[[39.17596,141.31215,"cl","江寿園医務室","内科"],[39.22892,141.25212,"cl","特別養護老人ホームあっぷるホーム医務室","内科"],[39.23326,141.30984,"cl","奥州市国民健康保険直営診療所","内科"]];
+window.SHUHEN_TILES=window.SHUHEN_TILES||{};window.SHUHEN_TILES["584162"]=[[39.23326,141.30984,"cl","奥州市国民健康保険直営診療所","内科"]];
