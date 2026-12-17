@@ -110,13 +110,13 @@ window.SHUHEN = (function () {
     });
   }
   async function ksj(base, lat, lng, R) {
-    if (!window.SHUHEN_INDEX) await script(base + "data/index.js");
+    if (!window.SHUHEN_INDEX) await script(base + "data/index.js?t=" + Math.floor(Date.now() / 36e5));   // 索引は1時間ごとに読みなおす
     var dlat = R / 110540, dlng = R / (111320 * Math.cos(lat * Math.PI / 180)), keys = {};
     [[-1, -1], [-1, 1], [1, -1], [1, 1], [0, 0]].forEach(function (s) { keys[mesh2(lat + s[0] * dlat, lng + s[1] * dlng)] = 1; });
     var have = {}; window.SHUHEN_INDEX.forEach(function (k) { have[k] = 1; });
     var ks = Object.keys(keys).filter(function (k) { return have[k]; });
     window.SHUHEN_TILES = window.SHUHEN_TILES || {};
-    await Promise.all(ks.map(function (k) { return window.SHUHEN_TILES[k] ? null : script(base + "data/" + k + ".js"); }));
+    await Promise.all(ks.map(function (k) { return window.SHUHEN_TILES[k] ? null : script(base + "data/" + k + ".js" + (window.SHUHEN_DATA_V ? "?v=" + window.SHUHEN_DATA_V : "")); }));
     var P = frame(lat, lng), out = [];
     ks.forEach(function (k) {
       window.SHUHEN_TILES[k].forEach(function (r) {
