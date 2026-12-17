@@ -151,7 +151,7 @@
     var el = $("shuhen"); if (!el || !window.SHUHEN || !ST.pt) return;
     el.innerHTML = '<p class="muted">周辺の施設を調べています…</p>'; SHU.res = null; CUR.shuhen = null;
     var res;
-    try { res = await SHUHEN.collect(ST.pt.lat, ST.pt.lng, { base: "../周辺施設/", radius: 1000, fresh: !!fresh }); }
+    try { res = await SHUHEN.collect(ST.pt.lat, ST.pt.lng, { base: "../周辺施設/", radius: 1000, fresh: !!fresh, addr: (ST.pt.label || "") + " " + (ST.q || "") }); }
     catch (e) { if (my === seq) el.innerHTML = '<p class="note alert">周辺施設を読み込めませんでした（' + esc(e.message) + "）。</p>"; return; }
     if (my !== seq) return;
     SHU.res = res; CUR.shuhen = res; shuhenDraw();

@@ -26,7 +26,44 @@ window.SHUHEN = (function () {
   // 生活利便施設で道のりを出す種類（最寄り1件ずつ）
   var WALK_KINDS = ["es", "js", "gs", "kg", "kc", "nu", "hp", "cl", "su", "cv", "dr", "pf", "bk", "gv", "po", "pk", "lb"];
   // 嫌悪施設の書き添え（裁判例・自治体の基準・税の取扱い）。max は直線距離（m）。告知の要否の判断ではなく、照らし合わせの材料
-  var RULES = [];
+  // area：住所がこの形に当たるときだけ（自治体の基準）。not：除く住所。cls：alert＝争いになった・減額の例、caution＝基準の距離の内側、info＝参考
+  // 条例の距離は「新しく作るとき」の基準で、今ある施設の告知の要否を決めるものではない（文の頭に「新設の基準（参考）」と書く）
+  var KA_OWN = /横浜市|川崎市|相模原市|横須賀市|藤沢市|茅ヶ崎市|茅ケ崎市|寒川町/;
+  var RULES = [
+    // 墓地
+    { k: ["cm"], max: 30, cls: "alert", t: "墓地に接する宅地は相続税評価で10%減の対象となりうるが、道路向かい約25m・里道（幅2.5m）を隔てる例は取引価格への影響なしとして否認された（裁決R4.9.20・R3.8.30）。", src: "国税庁 タックスアンサー No.4617／裁決例の解説（健美家・税研）", url: "https://www.nta.go.jp/taxes/shiraberu/taxanswer/hyoka/4617.htm" },
+    { k: ["cm"], max: 110, area: /横浜市/, cls: "caution", t: "新設の基準（参考）：横浜市条例は土葬墓地の新設に学校・公園・住宅から110m以上を求め、110m以内の住民を周辺住民として手続の対象とする。", src: "横浜市墓地等の経営の許可等に関する条例 第9条・第22条", url: "https://cgi.city.yokohama.lg.jp/somu/reiki/reiki_honbun/g202RG00001692.html" },
+    { k: ["cm"], max: 110, area: /川崎市/, cls: "caution", t: "新設の基準（参考）：川崎市条例は土葬墓地の新設に学校・公園・住宅・病院等から110m以上を求める。", src: "川崎市墓地等の経営の許可等に関する条例", url: "https://www.city.kawasaki.jp/350/cmsfiles/contents/0000035/35627/jyourei.pdf" },
+    { k: ["cm"], max: 110, area: /藤沢市/, cls: "caution", t: "新設の基準（参考）：藤沢市は焼骨墓地に学校・病院等から110m、土葬墓地に居住建物から110mを求める。", src: "藤沢市「墓地、納骨堂又は火葬場」", url: "https://www.city.fujisawa.kanagawa.jp/seiei/kenko/kenko/kankyo/bochi.html" },
+    { k: ["cm"], max: 100, area: /横須賀市/, cls: "caution", t: "新設の基準（参考）：横須賀市条例は学校・病院・福祉施設から100m以内の区域に墓地等の設置を原則認めない。", src: "横須賀市 適正な土地利用の調整に関する条例 第9条", url: "https://www.city.yokosuka.kanagawa.jp/reiki/reiki_honbun/g204RG00001195.html" },
+    { k: ["cm"], max: 100, area: /相模原市/, cls: "caution", t: "新設の基準（参考）：相模原市は墓地を学校・病院・人家から50m（土葬は100m）以上離す基準を示している。", src: "相模原市「墓地等の経営について」", url: "https://www.city.sagamihara.kanagawa.jp/kosodate/kenko/1026628/seikatsu/1007460.html" },
+    { k: ["cm"], max: 110, area: /神奈川県/, not: KA_OWN, cls: "caution", t: "新設の基準（参考）：神奈川県規則（県所管の地域）は焼骨墓地に学校・病院等から110m、土葬墓地に居住建物から110mを求める。", src: "神奈川県墓地等の経営の許可等に関する条例施行規則 第7条", url: "https://www.pref.kanagawa.jp/documents/26245/bochijoureisikoukisoku_210330.pdf" },
+    { k: ["cm"], max: 100, area: /東京都/, cls: "caution", t: "新設の基準（参考）：東京都条例は墓地の新設に住宅・学校・病院・店舗等からおおむね100m以上を求める（焼骨墓地は例外あり）。", src: "東京都 墓地等の構造設備及び管理の基準等に関する条例 第6条", url: "https://www.reiki.metro.tokyo.lg.jp/reiki/reiki_honbun/g101RG00000893.html" },
+    { k: ["cm", "cr"], max: 300, area: /大阪市/, cls: "caution", t: "新設の基準（参考）：大阪市細則は学校・病院・人家からおおむね300m以内の墓地・火葬場等を原則許可しない（例外あり）。", src: "大阪市墓地、埋葬等に関する法律施行細則 第8条（最判R5.5.9の引用）", url: "https://www.courts.go.jp/assets/hanrei/hanrei-pdf-92062.pdf" },
+    { k: ["cm", "cr"], max: 300, area: /大阪府/, not: /大阪市/, cls: "caution", t: "新設の基準（参考）：大阪府条例は墓地・火葬場を住宅・学校・病院・店舗等から300m以上離すことを基準とする。", src: "大阪府墓地等の経営の許可等に関する条例 第7条（神奈川県の調査報告書の引用）", url: "https://www.pref.kanagawa.jp/documents/22482/776300.pdf" },
+    { k: ["cm"], max: 100, area: /京都市/, cls: "info", t: "京都市は距離の数値基準を置かず、墓地の新設時に隣接者とおおむね100m以内の住民への事前説明を求める。", src: "京都市墓地等許可取扱要綱", url: "https://www.city.kyoto.lg.jp/hokenfukushi/cmsfiles/contents/0000256/256599/kyoutoshibochitoukyokatoriatsukaiyoukou.pdf" },
+    { k: ["cm"], max: 50, area: /川口市/, cls: "caution", t: "新設の基準（参考）：川口市は2,000㎡以上の墓地の新設に住宅・学校・公園等から50m以上を求めている。", src: "川口市の墓地経営許可基準（行政書士の解説）", url: "https://y-gyosei.net/blog/%E3%80%90%E5%9F%BC%E7%8E%89%E7%9C%8C%E5%B7%9D%E5%8F%A3%E5%B8%82%E3%80%91%E5%A2%93%E5%9C%B0%E3%83%BB%E7%B4%8D%E9%AA%A8%E5%A0%82%E7%AD%89%E3%81%AE%E7%B5%8C%E5%96%B6%E8%A8%B1%E5%8F%AF%E6%89%8B%E7%B6%9A/" },
+    // 火葬場
+    { k: ["cr"], max: 250, area: /東京都/, cls: "caution", t: "新設の基準（参考）：東京都条例は火葬場の新設に住宅等からおおむね250m以上の離隔を求める。", src: "東京都 墓地等の構造設備及び管理の基準等に関する条例 第10条", url: "https://www.reiki.metro.tokyo.lg.jp/reiki/reiki_honbun/g101RG00000893.html" },
+    { k: ["cr"], max: 300, area: /神奈川県/, not: /横浜市|川崎市|相模原市/, cls: "caution", t: "新設の基準（参考）：神奈川県規則（藤沢市も同じ）は火葬場の新設に居住建物から300m以上を求め、300m以内の住民を説明会の対象とする。", src: "神奈川県墓地等の経営の許可等に関する条例施行規則 第4条・第7条", url: "https://www.pref.kanagawa.jp/documents/26245/bochijoureisikoukisoku_210330.pdf" },
+    { k: ["cr"], max: 200, area: /川崎市/, cls: "caution", t: "新設の基準（参考）：川崎市条例は火葬場の新設に学校・公園・住宅・病院等から200m以上を求める。", src: "川崎市墓地等の経営の許可等に関する条例", url: "https://www.city.kawasaki.jp/350/cmsfiles/contents/0000035/35627/jyourei.pdf" },
+    { k: ["cr"], max: 300, area: /相模原市/, cls: "caution", t: "新設の基準（参考）：相模原市は火葬場を学校・病院・人家から300m以上離す基準を示している。", src: "相模原市「墓地等の経営について」", url: "https://www.city.sagamihara.kanagawa.jp/kosodate/kenko/1026628/seikatsu/1007460.html" },
+    { k: ["cr", "wi", "sw"], max: 300, cls: "info", t: "参考：旧建設省の計画標準は、火葬場・汚物処理場・ごみ焼却場の付近300m以内に学校・病院・住宅群・公園がないことを求めた（現在は廃止）。", src: "京都市 審議会資料「施設立地に際しての住宅等との離隔距離の事例等」", url: "https://www.city.kyoto.lg.jp/hokenfukushi/cmsfiles/contents/0000173/173264/03kyorikiseishiryou03.pdf" },
+    // 葬儀場
+    { k: ["fh"], max: 100, area: /川崎市/, cls: "caution", t: "川崎市要綱は葬祭場の敷地から10m以内を近接住民、100m以内を近隣住民として設置時の説明の対象とする。", src: "川崎市葬祭場等の設置等に関する要綱 第2条", url: "https://www.city.kawasaki.jp/templates/outline/cmsfiles/contents/0000066/66199/sousaizyou-ouinnhaishi.pdf" },
+    { k: ["fh"], max: 30, cls: "info", t: "幅15.3mの道路を挟む葬儀場について、近隣住民の目隠し請求と賠償を退けた最高裁判決がある（H22.6.29。売買の説明義務の事件ではない）。", src: "最高裁 平成21(受)1709（RETIO 裁判要旨）", url: "https://www.retio.or.jp/wp-content/uploads/2024/12/980.pdf" },
+    // ごみ処理施設
+    { k: ["wi"], max: 50, cls: "alert", t: "隣接地の産廃最終処分場の計画を告げずに売った売主業者に、契約取消しと賠償が認められた例がある（東京地判H20.10.15）。", src: "RETIO 78号", url: "https://www.retio.or.jp/wp-content/uploads/2024/11/78-110-1.pdf" },
+    { k: ["wi"], max: 1000, cls: "info", t: "近隣の町営焼却場等は、有害物質や受忍限度を超える被害が認められず、瑕疵が否定された例がある（横浜地判H20.3.25）。", src: "RETIO 74号", url: "https://www.retio.or.jp/wp-content/uploads/2024/11/74-128-1.pdf" },
+    { k: ["wi"], max: 500, area: /長野県/, cls: "caution", t: "長野県指針は周辺地域の目安を、最終処分場1km・焼却施設500m・積替保管50m・その他200mとする。", src: "長野県「廃棄物の処理施設の設置等に係る指針2」", url: "https://www.pref.nagano.lg.jp/haikibut/kurashi/recycling/haikibutsu/jore/setchi/shishin-02.html" },
+    // 下水・し尿処理場
+    { k: ["sw"], max: 1000, cls: "info", t: "不動産鑑定評価基準は、汚水処理場等の嫌悪施設への接近の程度を住宅地の価格形成要因に挙げる（距離の数値はない）。", src: "不動産鑑定評価基準 総論第3章", url: "https://www.mlit.go.jp/common/001204035.pdf" },
+    // ガソリンスタンド
+    { k: ["fu"], max: 100, cls: "info", t: "給油取扱所には、製造所等のような住居10m・学校等30mの保安距離の規定は準用されない。", src: "危険物の規制に関する政令 第9条・第17条", url: "https://laws.e-gov.go.jp/law/334CO0000000306" },
+    // 高圧送電線
+    { k: ["pl"], max: 30, cls: "alert", t: "送電線の振れ幅が敷地に掛かることを説明しなかった業者に、慰謝料100万円が命じられた例がある（東京地判H27.12.25）。", src: "RETIO 106号", url: "https://www.retio.or.jp/wp-content/uploads/2024/11/106-110.pdf" },
+    { k: ["pl"], max: 30, cls: "info", t: "線下に地役権がある宅地は、建築不可なら50%か借地権割合、建築制限なら30%を相続税評価で控除できる。登記の地役権を確認。", src: "財産評価基本通達 25(5)・27-5（国税庁 質疑応答）", url: "https://www.nta.go.jp/law/shitsugi/hyoka/04/31.htm" }
+  ];
   // 運営のちがう窓口を3つ同時に聞き、だめなら残りの2つ（公開の窓口は混むと失敗・30秒以上かかることがある）
   var WAVES = [["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"],
     ["https://overpass.kumi.systems/api/interpreter", "https://lz4.overpass-api.de/api/interpreter"]];
@@ -237,11 +274,19 @@ window.SHUHEN = (function () {
         goals.forEach(function (g) { if (r[g.key]) g.it.walk = r[g.key].m; });
       } catch (e) { res.walkFail = true; }
     }
-    res.items.forEach(function (x) { x.notes = notesFor(x); });
+    res.addr = opt.addr || ""; res.items.forEach(function (x) { x.notes = notesFor(x, res.addr); });
     return res;
   }
   function nearest(items, k) { var b = null; items.forEach(function (x) { if (x.k === k && (!b || x.d < b.d)) b = x; }); return b; }
-  function notesFor(x) { return RULES.filter(function (r) { return r.k.indexOf(x.k) >= 0 && x.d <= r.max && (r.min == null || x.d >= r.min); }); }
+  function notesFor(x, addr) {
+    addr = String(addr || "");
+    return RULES.filter(function (r) {
+      if (r.k.indexOf(x.k) < 0 || !(x.d <= r.max)) return false;
+      if (r.area && !r.area.test(addr)) return false;
+      if (r.not && r.not.test(addr)) return false;
+      return true;
+    });
+  }
 
   // 査定に渡す目安：今の墓地に接している可能性（敷地の端まで 30m 以内）
   function cemeteryAdjacent(res) {
