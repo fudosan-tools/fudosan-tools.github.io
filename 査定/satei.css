@@ -976,7 +976,8 @@ table.gs-t col.a { width: 28mm; }
   .sx #blkItems h2#sI { break-before: auto; }
   .sx h2#s1 { break-before: auto; margin-top: 6mm; }
   .sx h2#s4, .sx h2#s5, .sx h2#s6, .sx h2#s7, .sx h2#s8 { break-before: auto; margin-top: 6mm; }
-  .sx h2#s2, .sx h2#s3 { break-before: page; }
+  .sx h2#s3 { break-before: page; }
+  .sx h2#s2 { break-before: auto; margin-top: 6mm; }   /* 2026-12-18 3-1 の駅の表が少しはみ出ると、次の紙がほぼ空白になっていた（印刷とスマホのPDFで枚数も変わった）→ 3-2 は続けて置く */
   .rep-mast { break-before: page; }
 }
 @media screen { .sx .gs-sheet table.gs-t td, .sx .gs-sheet .gs-price, .sx .gs-sheet .gs-notes, .sx .gs-sheet .gs-obi .taiyo, .sx .gs-sheet .gs-obi .co { cursor: pointer; } .sx .gs-sheet table.gs-t td:hover, .sx .gs-sheet .gs-price:hover, .sx .gs-sheet .gs-notes:hover { background: #eef6ff !important; } }

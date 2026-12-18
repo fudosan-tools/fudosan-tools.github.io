@@ -52,6 +52,17 @@ table.shu.ken td:last-child { min-width: 220px; }
   .shu-more { display: none; }
   .shu-sum { grid-template-columns: repeat(4, 1fr); }
   .shu-retry { display: none; }
+  /* 2026-12-18 参考の文が長いと、種類・施設名の列が1〜2文字の幅につぶれていた → 列の幅を決める */
+  table.shu { table-layout: fixed; width: 100%; }
+  table.shu.ken td:last-child { min-width: 0; }
+  table.shu.ken th:nth-child(1), table.shu.ken td:nth-child(1) { width: 17%; }
+  table.shu.ken th:nth-child(2), table.shu.ken td:nth-child(2) { width: 25%; }
+  table.shu.ken th:nth-child(3), table.shu.ken td:nth-child(3) { width: 11%; }
+  table.shu.benri th:nth-child(1), table.shu.benri td:nth-child(1) { width: 20%; }
+  table.shu.benri th:nth-child(3), table.shu.benri td:nth-child(3) { width: 22%; }
+  table.shu.benri th:nth-child(4), table.shu.benri td:nth-child(4) { width: 12%; }
+  table.shu td, table.shu th { overflow-wrap: anywhere; }
+  .ken-more table.shu thead { display: none; }   /* 続きの表は見出しを出さない（1つの表に見えるように） */
 }
 .ken-more > summary { font-size: 13px; padding: 6px 0; }
 .ken-more .tablewrap { margin-top: 4px; }
