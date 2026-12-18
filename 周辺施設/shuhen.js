@@ -2,7 +2,7 @@
    調べる地点の周り（既定 1km）の生活利便施設と嫌悪施設を集め、距離の一覧と地図にする。査定β・墓地アプリで共通に使う部品。
    データ：
      ・学校・医療機関 … 国土数値情報（学校 P29 2023年度・医療機関 P04 2020年度、CC BY 4.0）を 2次メッシュごとに加工した data/*.js
-     ・それ以外       … OpenStreetMap（Overpass API で、その場で取得。ODbL・© OpenStreetMap contributors）
+     ・それ以外       … OpenStreetMap（Geofabrik の日本のデータを make_osm.py で月1回加工した data_osm/*.js。読めないときだけ Overpass API でその場で取得。ODbL・© OpenStreetMap contributors）
    距離：嫌悪施設は直線距離（敷地の形があれば敷地の端まで）。生活利便施設の最寄りは、地理院の道路データで道のりも出す（WALK があるとき）。
    注記：RULES の条件（施設の種類と距離）に当たると、裁判例・自治体の基準・税の取扱いを書き添える。告知の要否は判断しない。 */
 window.SHUHEN = (function () {
@@ -127,7 +127,49 @@ window.SHUHEN = (function () {
     return out;
   }
 
-  // ---------------------------------------------------------------- OpenStreetMap
+  // ---------------------------------------------------------------- OpenStreetMap（月1回加工したタイル。make_osm.py）
+  // 記録：[id, 種類, 名前, 補足, 形]。形は点 [緯度,経度] か、輪の並び（輪は 緯度×1e5・経度×1e5 の整数の差分）
+  function decRing(a) {
+    var out = [], la = 0, lo = 0;
+    for (var i = 0; i + 1 < a.length; i += 2) { la += a[i]; lo += a[i + 1]; out.push([la / 1e5, lo / 1e5]); }
+    return out;
+  }
+  async function osmTiles(base, lat, lng, R) {
+    if (!window.SHUHEN_OSM_INDEX) await script(base + "data_osm/index.js?t=" + Math.floor(Date.now() / 36e5));
+    var dlat = R / 110540, dlng = R / (111320 * Math.cos(lat * Math.PI / 180)), keys = {};
+    [[-1, -1], [-1, 1], [1, -1], [1, 1], [0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (s) { keys[mesh2(lat + s[0] * dlat, lng + s[1] * dlng)] = 1; });
+    var have = {}; window.SHUHEN_OSM_INDEX.forEach(function (k) { have[k] = 1; });
+    var ks = Object.keys(keys).filter(function (k) { return have[k]; });
+    window.SHUHEN_OSM = window.SHUHEN_OSM || {};
+    await Promise.all(ks.map(function (k) { return window.SHUHEN_OSM[k] ? null : script(base + "data_osm/" + k + ".js?v=" + (window.SHUHEN_OSM_V || "")); }));
+    var byId = {}, order = [];
+    ks.forEach(function (k) {
+      window.SHUHEN_OSM[k].forEach(function (r) {
+        var g = r[4], x = byId[r[0]];
+        if (!x) { x = byId[r[0]] = { id: r[0], k: r[1], name: r[2], sub: r[3], pt: null, rings: [] }; order.push(x); }
+        if (typeof g[0] === "number") x.pt = g;
+        else if (r[1] === "pl") g.forEach(function (a) { x.rings.push(decRing(a)); });   // 送電線はメッシュごとの区間をつなぐ
+        else if (!x.rings.length) g.forEach(function (a) { x.rings.push(decRing(a)); });  // 敷地はどのメッシュにも同じ形
+      });
+    });
+    var P = frame(lat, lng), out = [], kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110540;
+    order.forEach(function (x) {
+      var lines = x.pt ? [[P(x.pt[0], x.pt[1])]] : x.rings.map(function (r) { return r.map(function (q) { return P(q[0], q[1]); }); });
+      var area = x.k !== "pl", d = shapeD([0, 0], lines, area);
+      if (!(d <= R)) return;
+      var c = x.pt;
+      if (!c) {
+        var pts = [].concat.apply([], lines), best = pts[0];
+        if (x.k === "pl") pts.forEach(function (p) { if (Math.hypot(p[0], p[1]) < Math.hypot(best[0], best[1])) best = p; });
+        else { var sx = 0, sy = 0; pts.forEach(function (p) { sx += p[0]; sy += p[1]; }); best = [sx / pts.length, sy / pts.length]; }
+        c = [lat + best[1] / ky, lng + best[0] / kx];
+      }
+      out.push({ k: x.k, name: x.name, sub: x.sub, lat: c[0], lng: c[1], d: d, src: "osm", shape: !x.pt && /^(cm|pk|wi|sw|pl)$/.test(x.k) ? lines : null, area: area && lines.some(function (l) { return l.length > 3; }) });
+    });
+    return out;
+  }
+
+  // ---------------------------------------------------------------- OpenStreetMap（その場で Overpass に聞く。タイルが読めないときの予備）
   function query(lat, lng, R) {
     var a = "(around:" + R + "," + lat.toFixed(6) + "," + lng.toFixed(6) + ")";
     var dlat = (R + 200) / 110540, dlng = (R + 200) / (111320 * Math.cos(lat * Math.PI / 180));
@@ -260,7 +302,11 @@ window.SHUHEN = (function () {
     var res = { lat: lat, lng: lng, radius: R, items: [], osm: "ok", ksj: "ok", walk: {} };
     var jobs = [
       ksj(base, lat, lng, R).then(function (a) { res.items = res.items.concat(a); }, function () { res.ksj = "fail"; }),
-      overpass(lat, lng, R, opt.fresh).then(function (js) { res.items = res.items.concat(osmItems(js, lat, lng, R)); }, function () { res.osm = "fail"; })
+      (opt.fresh ? Promise.reject(new Error("live")) : osmTiles(base, lat, lng, R).then(function (a) { res.osmSrc = "tile"; res.osmDate = window.SHUHEN_OSM_DATE || ""; return a; }))
+        .catch(function () {   // タイルが読めないとき（再取得を押したときも）は、その場で Overpass に聞く
+          return overpass(lat, lng, R, opt.fresh).then(function (js) { res.osmSrc = "live"; return osmItems(js, lat, lng, R); });
+        })
+        .then(function (a) { res.items = res.items.concat(a); }, function () { res.osm = "fail"; })
     ];
     await Promise.all(jobs);
     res.items = dedupe(res.items);
@@ -350,7 +396,7 @@ window.SHUHEN = (function () {
   }
   function srcHTML(res) {
     var s = ["学校：国土数値情報（学校データ 2023年度）、医療機関：国土数値情報（医療機関データ 2020年度）（国土交通省、CC BY 4.0）を加工",
-      "その他の施設：© OpenStreetMap contributors（ODbL）",
+      "その他の施設：© OpenStreetMap contributors（ODbL）" + (res.osmSrc === "tile" && res.osmDate ? "、" + res.osmDate.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, "$1年$2月$3日") + "時点のデータを加工" : res.osmSrc === "live" ? "、取得時点のデータ" : ""),
       "距離は地点（所在地の検索点・指定した地点）から施設の位置（敷地の形がある施設は敷地の端）までの直線距離。徒歩分数は地理院の道路データによる道のり（80m＝1分、端数切上げ）の計算値。施設の新設・廃止、データに無い施設があるため、現地・役所で確認してください"];
     var warn = [];
     if (res.osm === "fail") warn.push("OpenStreetMap のデータを取得できなかったため、学校・医療機関のみ表示しています（再取得できます）。");

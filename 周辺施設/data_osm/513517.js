@@ -1,0 +1,1 @@
+window.SHUHEN_OSM=window.SHUHEN_OSM||{};window.SHUHEN_OSM["513517"]=[["n14483667043","fu","ENEOS","",[34.14082,135.99962]]];

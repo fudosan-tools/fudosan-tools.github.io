@@ -1,1 +1,1 @@
-window.SHUHEN_TILES=window.SHUHEN_TILES||{};window.SHUHEN_TILES["594021"]=[[39.52864,140.23138,"cl","雄和さくらクリニック","内科"],[39.57357,140.19909,"cl","社会福祉法人　秋田県厚生協会　障害者支援施設　雄高園","内科・外科・整形外科・リウマチ科"]];
+window.SHUHEN_TILES=window.SHUHEN_TILES||{};window.SHUHEN_TILES["594021"]=[[39.52864,140.23138,"cl","雄和さくらクリニック","内科"]];

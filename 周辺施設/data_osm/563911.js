@@ -1,0 +1,1 @@
+window.SHUHEN_OSM=window.SHUHEN_OSM||{};window.SHUHEN_OSM["563911"]=[["w837442042","pl","送電線","66kV",[[3749727,13912246,247,1711,28,516]]]];

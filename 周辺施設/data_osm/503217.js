@@ -1,0 +1,1 @@
+window.SHUHEN_OSM=window.SHUHEN_OSM||{};window.SHUHEN_OSM["503217"]=[["n12005316864","pk","Forest Adventure KOCHI　フォレストアドベンチャー高知","",[33.42953,132.99073]],["n13447513610","pf","越知面郵便局","",[33.43257,132.94467]]];
