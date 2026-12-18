@@ -155,16 +155,138 @@
     if (opt.line === "bottom") { x.fillStyle = "#9aa6b6"; x.fillRect(0, c.height - 0.18 * k, c.width, Math.max(1, 0.18 * k)); }
     return c.toDataURL("image/png");
   }
+  // ── 見えない文字の層（2026-12-18 SHUさん「PCでもスマホでも同じものが作れないといけない。文字もコピーできるのが必須」）
+  // ページは絵のままにして、その上の同じ位置に「見えない文字」を置く（スキャンした書類の文字認識と同じ形）。
+  // 選ぶ・コピーする・検索するができる。字の形は要らないので、形の無い小さなフォント（共通/vendor/sx_text.ttf・約130KB）を使う。
+  var FONT = null;
+  function textFont() {
+    if (FONT) return FONT;
+    FONT = fetch(VENDOR + "sx_text.ttf?v=20261218b").then(function (r) { if (!r.ok) throw new Error("font"); return r.arrayBuffer(); }).then(function (buf) {
+      var u = new Uint8Array(buf), s = "", CH = 0x8000;
+      for (var i = 0; i < u.length; i += CH) s += String.fromCharCode.apply(null, u.subarray(i, i + CH));
+      return btoa(s);
+    }).catch(function () { FONT = null; return null; });
+    return FONT;
+  }
+  function advOf(c) { var n = c.charCodeAt(0); return n < 0x2000 || (n >= 0xFF61 && n <= 0xFF9F) ? 500 : 1000; }
+  // 写しの中の文字を、1字ずつの位置から「同じ行の続き」にまとめる
+  function textRuns(d) {
+    var win = d.defaultView, runs = [], rg = d.createRange();
+    var walker = d.createTreeWalker(d.body, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        if (!n.nodeValue || !/\S/.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
+        var el = n.parentElement; if (!el) return NodeFilter.FILTER_REJECT;
+        var cs = win.getComputedStyle(el);
+        if (cs.visibility === "hidden" || cs.display === "none" || +cs.opacity === 0 || !el.getClientRects().length) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    while (walker.nextNode()) {
+      var n = walker.currentNode, t = n.nodeValue, cs = win.getComputedStyle(n.parentElement);
+      var fs = parseFloat(cs.fontSize) || 12, cur = null;
+      for (var i = 0; i < t.length; i++) {
+        var ch = t.charAt(i), code = t.charCodeAt(i);
+        if (code >= 0xD800 && code <= 0xDBFF) { i++; continue; }      // 4バイトの字は層に入れない（形の無いフォントに無い）
+        rg.setStart(n, i); rg.setEnd(n, i + 1);
+        var rs = rg.getClientRects(); if (!rs.length) { cur = null; continue; }
+        var r = rs[0];
+        if (r.width < 0.1 || r.height < 0.1) { cur = null; continue; }
+        var top = r.top + win.scrollY;
+        if (/\s/.test(ch)) { if (cur) { cur.t += " "; cur.r = r.right; } continue; }
+        if (cur && Math.abs(top - cur.top) < Math.max(1.5, fs * 0.3) && r.left >= cur.r - 1.5 && r.left - cur.r < fs * 1.2) { cur.t += ch; cur.r = r.right; continue; }
+        cur = { t: ch, l: r.left, r: r.right, top: top, h: r.height, fs: fs };
+        runs.push(cur);
+      }
+    }
+    runs.forEach(function (x) { x.t = x.t.replace(/\s+$/, ""); });
+    return runs.filter(function (x) { return x.t; });
+  }
+  // 1枚分の見えない文字を置く（p＝区切り、ox/oy＝絵の左上(mm)、s＝1px が何mmか）
+  function putRuns(pdf, runs, p, ox, oy, s) {
+    runs.forEach(function (x) {
+      var mid = x.top + x.h / 2;
+      if (mid < p.y || mid >= p.y + p.h) return;
+      var fsmm = x.fs * s, base = oy + (x.top - p.y + x.h / 2) * s + fsmm * 0.35;
+      var nat = 0; for (var i = 0; i < x.t.length; i++) nat += advOf(x.t.charAt(i));
+      nat = nat / 1000 * fsmm;
+      var w = (x.r - x.l) * s;
+      pdf.setFontSize(fsmm / 0.3528);
+      pdf.text(x.t, ox + x.l * s, base, { renderingMode: "invisible", horizontalScale: nat > 0 ? Math.max(0.2, Math.min(5, w / nat)) : 1 });
+    });
+  }
+  function putPlain(pdf, str, x, y, wmm, pt) {   // 上下の帯の文字（絵で描いた分）にも見えない文字を置く
+    if (!str) return;
+    var fsmm = pt * 0.3528, nat = 0; for (var i = 0; i < str.length; i++) nat += advOf(str.charAt(i));
+    pdf.setFontSize(pt);
+    pdf.text(str, x, y, { renderingMode: "invisible", horizontalScale: wmm ? Math.max(0.2, Math.min(5, wmm / (nat / 1000 * fsmm))) : 1 });
+  }
+
+  // ── 地図を、どの端末でも同じ大きさ・同じ縮尺で写す（2026-12-18）
+  // 画面の地図は端末の幅で大きさが変わる（スマホでは狭く、PDF の枠の右が灰色になっていた）。
+  // PDF を作る間だけ、画面の地図を「PDF の中の枠と同じ大きさ（px）」にして合わせなおし、地図の絵がそろうのを待つ。終わったら元にもどす。
+  var DECK = { w: 900, h: 520 };   // 1章・3-1 の大きい地図（PDF では、この大きさのまん中を枠で切り出す）
+  function liveMaps() {
+    return (window.__sxMaps || []).filter(function (m) { var c = m._container; return c && m._loaded && document.body.contains(c) && c.getClientRects().length && !c.closest(".no-print"); });
+  }
+  function tilesDone(ms, ms0) {
+    var t0 = Date.now();
+    return new Promise(function (ok) {
+      (function poll() {
+        var busy = ms.some(function (m) { var b = false; m.eachLayer(function (l) { if (l.isLoading && l.isLoading()) b = true; }); return b; });
+        if ((!busy && Date.now() - t0 > 700) || Date.now() - t0 > ms0) return setTimeout(ok, 300);
+        setTimeout(poll, 120);
+      })();
+    });
+  }
+  function fixMaps(ifr) {
+    var ms = liveMaps(); if (!ms.length) return Promise.resolve(function () {});
+    var all = Array.prototype.slice.call(document.querySelectorAll(".leaflet-container"));
+    var cl = ifr ? ifr.contentDocument.querySelectorAll(".leaflet-container") : [];
+    var saved = ms.map(function (m) {
+      var c = m._container, k = all.indexOf(c), cc = cl[k], w, h;
+      if (c.id === "map") { w = DECK.w; h = DECK.h; }
+      else if (cc) { var r = cc.getBoundingClientRect(); w = Math.round(r.width); h = Math.round(r.height); }
+      var o = { m: m, c: c, st: c.getAttribute("style"), center: m.getCenter(), zoom: m.getZoom() };
+      if (w > 40 && h > 40) {
+        c.style.setProperty("width", w + "px", "important"); c.style.setProperty("height", h + "px", "important");
+        if (c.id === "map") { c.style.setProperty("inset", "auto", "important"); c.style.setProperty("left", "0", "important"); c.style.setProperty("top", "0", "important"); }
+        m.invalidateSize({ pan: false, animate: false });
+        if (!(m._sxRefit && m._sxRefit())) m.setView(o.center, o.zoom, { animate: false });
+        m.fire("moveend");   // 新しい大きさの分の地図の絵を取りにいかせる
+      }
+      return o;
+    });
+    return tilesDone(ms, 6000).then(function () {
+      return function restore() {
+        saved.forEach(function (o) {
+          if (o.st == null) o.c.removeAttribute("style"); else o.c.setAttribute("style", o.st);
+          o.m.invalidateSize({ pan: false, animate: false });
+          if (!(o.m._sxRefit && o.m._sxRefit())) o.m.setView(o.center, o.zoom, { animate: false });
+        });
+      };
+    });
+  }
+
   function cssVar(n) { var v = getComputedStyle(document.documentElement).getPropertyValue(n).trim(); try { return v ? JSON.parse(v) : ""; } catch (e) { return v.replace(/^["']|["']$/g, ""); } }
 
   // 本体：PDF を作って File を返す。onStep(何枚目, 全部) で進み具合を知らせる
   function make(mode, onStep) {
     var ifr;
-    return libs().then(function () { return buildFrame(mode); }).then(function (f) {
-      ifr = f;
+    var font64 = null, restore = function () {};
+    return libs().then(function () { return Promise.all([buildFrame(mode), textFont()]); }).then(function (fr) {
+      // 1回目の写しで PDF の中の地図の枠の大きさを測り、画面の地図をその大きさにしてから、もう一度写す
+      font64 = fr[1];
+      return fixMaps(fr[0]).then(function (rs) { restore = rs; fr[0].remove(); return buildFrame(mode); });
+    }).then(function (f) {
+      ifr = f; try { restore(); } catch (e) {} restore = function () {};
       var list = pages(ifr, mode);
       if (!list.length) throw new Error("印刷する中身がありません");
       var pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", compress: true });
+      var runs = [];
+      if (font64) {
+        try { pdf.addFileToVFS("sx_text.ttf", font64); pdf.addFont("sx_text.ttf", "SxText", "normal", "Identity-H"); pdf.setFont("SxText", "normal"); runs = textRuns(ifr.contentDocument); }
+        catch (e) { runs = []; font64 = null; }
+      }
       var title = cssVar("--rep-title") || "【調査資料】", date = cssVar("--rep-date");
       var hd = strip(title, "査定補助資料（β版）｜作成日 " + date, REP.w, 9, { line: "bottom", bold: true });
       var scale = Math.min(2, Math.max(1.5, (window.devicePixelRatio || 2)));
@@ -184,9 +306,15 @@
           wmm *= f; hmm *= f;
           var x = box.x + (box.w - wmm) / 2;
           pdf.addImage(cv.toDataURL("image/jpeg", 0.88), "JPEG", x, box.y, wmm, hmm, undefined, "FAST");
-          if (!p.gs && i > 0) pdf.addImage(hd, "PNG", REP.x, 6, REP.w, 9, undefined, "FAST");
+          if (font64) putRuns(pdf, runs, p, x, box.y, k * f);
+          var FOOT = "本資料は公開データと資料の自動読み取りに基づく目安です。正確性を保証するものではありません。";
+          if (!p.gs && i > 0) {
+            pdf.addImage(hd, "PNG", REP.x, 6, REP.w, 9, undefined, "FAST");
+            if (font64) { putPlain(pdf, title, REP.x, 6 + 7.5 * 0.3528 + 2.5, 0, 7.5); var rt = "査定補助資料（β版）｜作成日 " + date; putPlain(pdf, rt, REP.x + REP.w - rt.length * 7.5 * 0.3528 * 0.92, 6 + 7.5 * 0.3528 + 2.5, rt.length * 7.5 * 0.3528 * 0.92, 7.5); }
+          }
           if (!p.gs) {
-            pdf.addImage(strip("本資料は公開データと資料の自動読み取りに基づく目安です。正確性を保証するものではありません。", n + " / " + list.length, REP.w, 7, { pt: 6.5, color: "#7b8798", ptR: 7.5, boldR: true, colorR: "#0f172a" }), "PNG", REP.x, 297 - 16 + 1, REP.w, 7, undefined, "FAST");
+            pdf.addImage(strip(FOOT, n + " / " + list.length, REP.w, 7, { pt: 6.5, color: "#7b8798", ptR: 7.5, boldR: true, colorR: "#0f172a" }), "PNG", REP.x, 297 - 16 + 1, REP.w, 7, undefined, "FAST");
+            if (font64) { putPlain(pdf, FOOT, REP.x, 297 - 16 + 1 + 6.5 * 0.3528 + 2.5, 0, 6.5); }
           }
           cv.width = cv.height = 0; i++;
           return wait(30).then(step);
@@ -195,9 +323,9 @@
       return Promise.resolve(step()).then(function () {
         var name = (mode === "gs" ? (title.replace("【調査資料】", "【物件概要書】") || "【物件概要書】") : title) + ".pdf";
         var blob = pdf.output("blob");
-        return { blob: blob, name: name.replace(/[\\/:*?"<>|]/g, "_"), pages: list.length };
+        return { blob: blob, name: name.replace(/[\\/:*?"<>|]/g, "_"), pages: list.length, text: !!font64, runs: runs.length };
       });
-    }).then(function (r) { if (ifr) ifr.remove(); return r; }, function (e) { if (ifr) ifr.remove(); throw e; });
+    }).then(function (r) { if (ifr) ifr.remove(); return r; }, function (e) { try { restore(); } catch (x) {} if (ifr) ifr.remove(); throw e; });
   }
 
   // 画面：作っている間の表示と、できたあとの「共有・プリント」

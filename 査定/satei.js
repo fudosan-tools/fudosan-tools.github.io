@@ -42,6 +42,8 @@
   }
 
   // ---------------------------------------------------------------- 地図
+  // PDF を作るとき、どの端末でも地図を同じ大きさ・同じ縮尺で写すため、作った地図を覚えておく（pdf_make.js が使う）
+  if (L.Map && L.Map.addInitHook && !window.__sxMapHook) { window.__sxMapHook = 1; L.Map.addInitHook(function () { (window.__sxMaps = window.__sxMaps || []).push(this); }); }
   var map = L.map("map", { scrollWheelZoom: true }).setView([35.45, 139.55], 11);
   L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", { maxZoom: 19, maxNativeZoom: 18, minZoom: 5,
     attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>' }).addTo(map);
@@ -61,6 +63,7 @@
   }
   // 相場の集計範囲の円が入る大きさに地図を合わせる
   function fitRing() { if (ST.pt) map.fitBounds(L.latLng(ST.pt.lat, ST.pt.lng).toBounds(+ST.km * 2000), { padding: [10, 10], maxZoom: 16 }); }
+  map._sxRefit = function () { if (ST.pt) { map.fitBounds(L.latLng(ST.pt.lat, ST.pt.lng).toBounds(+ST.km * 2000), { padding: [10, 10], maxZoom: 16, animate: false }); return true; } };
   map.on("click", function (e) { setPoint(e.latlng.lat, e.latlng.lng, "地図で指定した地点", false); });
 
   // ---------------------------------------------------------------- 住所検索（国土地理院）

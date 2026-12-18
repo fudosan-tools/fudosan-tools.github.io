@@ -427,7 +427,9 @@ window.SHUHEN = (function () {
     });
     L.circleMarker([res.lat, res.lng], { radius: 6, color: "#fff", weight: 2, fillColor: "#e7eaee", fillOpacity: 1 }).bindTooltip("調査地点").addTo(m);
     var dlat = R / 110540, dlng = R / (111320 * Math.cos(res.lat * Math.PI / 180));
-    m.fitBounds([[res.lat - dlat, res.lng - dlng], [res.lat + dlat, res.lng + dlng]]);
+    var bb = [[res.lat - dlat, res.lng - dlng], [res.lat + dlat, res.lng + dlng]];
+    m.fitBounds(bb);
+    m._sxRefit = function () { m.fitBounds(bb, { animate: false }); return true; };   // PDF を作るとき、同じ大きさにしてから合わせなおす（pdf_make.js）
     el._shuMap = m;
     return m;
   }

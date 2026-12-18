@@ -127,9 +127,10 @@
       var a = window.GS_ADDR || ""; b.setAttribute("data-print", "gs"); document.title = a ? "【物件概要書】" + a : "物件概要書";
       window.addEventListener("afterprint", done);
     }
-    // iPhone のホーム画面アイコンの画面は print() が無視されるので、はじめから PDF を作る（pdf_make.js）
-    var ua = navigator.userAgent, iosApp = window.navigator.standalone === true && (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
-    if (iosApp && window.sxMakePdf) { done(); window.sxMakePdf(mode); return; }
+    // どの端末でも、ページの中で PDF を作る（pdf_make.js）。2026-12-18 SHUさん「PCでもスマホでも同じものが作れないといけない。文字もコピーできるのが必須」
+    //   前は、パソコンは印刷（8ページ）、iPhone のホーム画面アイコンは PDF（6ページ）で、同じ物件でもページの切れ目がちがった。
+    //   PDF には見えない文字の層を入れて、文字を選ぶ・コピー・検索ができる。ブラウザの印刷（⌘P）はそのまま使える。
+    if (window.sxMakePdf) { done(); window.sxMakePdf(mode); return; }
     pStarted = false;
     try { window.print(); } catch (e) {}
     setTimeout(function () { if (!pStarted) { done(); showGuide(); } }, 2500);
