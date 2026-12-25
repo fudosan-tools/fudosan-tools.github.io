@@ -98,10 +98,12 @@
       if (!sh._doc) sh._doc = await lib.getDocument({ data: new Uint8Array(await sh.file.arrayBuffer()), cMapUrl: PARTS + "cmaps/", cMapPacked: true }).promise;
       sh.pages = sh._doc.numPages; sh.page = clamp(sh.page || 1, 1, sh.pages);
       var pg = await sh._doc.getPage(sh.page), v = pg.getViewport({ scale: 1 });
-      sh._src = { w: v.width, h: v.height, draw: async function (ctx, sx, sy, sw, shh, ow, oh) {
+      // intent "print"：PDF を作るときに使う。"display" は画面の描きかえ（requestAnimationFrame）に合わせて進むため、
+      // 画面が裏にあると大きな図面で20倍ほど遅くなる（川崎市の多摩区の図面で 45秒→2.4秒）
+      sh._src = { w: v.width, h: v.height, draw: async function (ctx, sx, sy, sw, shh, ow, oh, intent) {
         var sc = ow / sw, vp = pg.getViewport({ scale: sc, offsetX: -sx * sc, offsetY: -sy * sc });
         ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, ow, oh);
-        await pg.render({ canvasContext: ctx, viewport: vp, background: "#ffffff" }).promise;
+        await pg.render({ canvasContext: ctx, viewport: vp, background: "#ffffff", intent: intent || "display" }).promise;
       } };
     } else {
       var bm = await imgOf(sh.file);
@@ -135,7 +137,7 @@
     '<span class="small muted iz-note" id="izNote"></span></div>' +
     '<div id="izSheets"></div>' +
     '<div class="iz-chk"><p class="iz-h">3. 3種類の図面の有無</p><div class="tablewrap"><table class="hy-t" id="izChk"><tbody></tbody></table></div>' +
-    '<p class="small muted">市町村に問い合わせて、水防法に基づく図面を作っていないと確かめた種類は「作成されていない」にします。PDF に「当該宅地又は建物が所在する市町村においては、水防法に基づく〇〇の水害ハザードマップは作成されておりません。」と書きます（国土交通省 Q&amp;A 令和2年7月17日 A4）。</p></div>' +
+    '<p class="small muted">市町村に問い合わせて、水防法に基づく図面を作っていないと確かめた種類は「作成されていない」にします。PDF に「当該宅地又は建物が所在する市町村においては、水防法に基づく〇〇の水害ハザードマップは作成されておりません。」と書きます（国土交通省 Q&amp;A 令和2年7月17日 A4）。市町村の図面はあるが物件の所在地が範囲に入っていない種類（例：海から遠い区の高潮）は「範囲に含まれない」にし、図面の名前を書きます。</p></div>' +
     '<p class="hy-links"><button type="button" class="btn" id="izMake">重説の添付 PDF を作る</button></p>' +
     '<p class="small muted" id="izWarn"></p>';
   var hz = $("hy_hazard");
@@ -322,17 +324,39 @@
   }
   function frac(stage, e) { var r = stage.getBoundingClientRect(); return { x: clamp((e.clientX - r.left) / r.width, 0, 1), y: clamp((e.clientY - r.top) / r.height, 0, 1) }; }
 
+  // ファイル名がローマ字などのとき（例：tama_tizumen.pdf）、図面の中の文字から種類と名前を推し量る
+  var JA = /[\u3040-\u30ff\u4e00-\u9fff]/;
+  async function guess(sh) {
+    try {
+      await src(sh);
+      var pg = await sh._doc.getPage(sh.page || 1), tc = await pg.getTextContent(), t = tc.items.map(function (i) { return i.str; }).join("");
+      var md = await sh._doc.getMetadata().catch(function () { return null; }), title = md && md.info && md.info.Title ? String(md.info.Title).trim() : "";
+      var all = t + " " + title, cnt = function (re) { return (all.match(re) || []).length; };
+      var nN = cnt(/内水|雨水出水/g), nT = cnt(/高潮/g), nF = cnt(/洪水/g);
+      var tp = nN && nN >= nT && nN >= nF ? "naisui" : nT && nT >= nF ? "takashio" : "flood";
+      sh.type = tp;
+      sh.name = (tp === "naisui" ? "内水ハザードマップ" : tp === "takashio" ? "高潮ハザードマップ" : "洪水ハザードマップ") + (JA.test(title) ? "（" + title + "）" : "");
+      return true;
+    } catch (e) { return false; }
+  }
+
   // 図面の追加
   $("izFile").addEventListener("change", async function (e) {
     var files = Array.prototype.slice.call(e.target.files || []); e.target.value = "";
+    var guesses = [];
     if (!LOADED) { note("案件を読み込んでいます。少し待ってから、もう一度追加してください。"); return; }
     for (var i = 0; i < files.length; i++) {
       var f = files[i], isPdf = /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name);
       if (!isPdf && !/^image\//.test(f.type)) { note(f.name + " は PDF・画像ではないので読み込みませんでした。"); continue; }
       var nm = f.name.replace(/\.[^.]+$/, ""), t = /内水|雨水/.test(nm) ? "naisui" : /高潮/.test(nm) ? "takashio" : "flood";
-      S.sheets.push({ id: uid(), type: t, name: nm, maker: DEF_MAKER || cityName(F.addr), date: "", fname: f.name, kind: isPdf ? "pdf" : "img", page: 1, pages: 1, mark: null, legend: null, zoom: 1, file: f });
+      var sh = { id: uid(), type: t, name: nm, maker: DEF_MAKER || cityName(F.addr), date: "", fname: f.name, kind: isPdf ? "pdf" : "img", page: 1, pages: 1, mark: null, legend: null, zoom: 1, file: f };
+      S.sheets.push(sh); if (isPdf && !JA.test(nm)) guesses.push(guess(sh));
     }
-    note("");
+    note(guesses.length ? "図面を読んでいます…" : "");
+    if (guesses.length) {
+      var n = (await Promise.all(guesses)).filter(Boolean).length;
+      note(n ? "ファイル名が日本語でない図面は、図面の中の文字から種類と名前を入れました。違っていれば直してください。" : "");
+    }
     drawSheets(); save();
   });
 
@@ -392,18 +416,27 @@
     tb.innerHTML = LAW3.map(function (k) {
       var list = S.sheets.filter(function (s) { return s.type === k; }), c = S.chk[k];
       var td = list.length ? "<b>図面あり（" + list.length + "枚）</b>" + (list.some(function (s) { return !s.mark; }) ? '<span class="iz-miss">印がまだの図面があります</span>' : "")
-        : '<select data-k="' + k + '"><option value=""' + (c.st ? "" : " selected") + '>まだ確かめていない</option><option value="none"' + (c.st === "none" ? " selected" : "") + '>作成されていない（市町村に確認した）</option></select>' +
-          (c.st === "none" ? ' <label class="iz-d">確認した日 <input type="date" data-kd="' + k + '" value="' + esc(c.d || "") + '"></label>' : "");
+        : '<select data-k="' + k + '"><option value=""' + (c.st ? "" : " selected") + '>まだ確かめていない</option><option value="none"' + (c.st === "none" ? " selected" : "") + '>作成されていない（市町村に確認した）</option><option value="out"' + (c.st === "out" ? " selected" : "") + '>図面はあるが、物件の所在地が範囲に含まれない</option></select>' +
+          (c.st === "out" ? ' <label class="iz-d iz-dn">図面の名前 <input type="text" data-kn="' + k + '" value="' + esc(c.n || "") + '" placeholder="例：川崎市高潮ハザードマップ（川崎区・幸区・中原区）"></label>' : "") +
+          (c.st ? ' <label class="iz-d">確認した日 <input type="date" data-kd="' + k + '" value="' + esc(c.d || "") + '"></label>' : "");
       return "<tr><th>" + TN[k] + '</th><td class="d">' + td + "</td></tr>";
     }).join("");
+    warns();
+  }
+  function warns() {
     var w = [];
-    LAW3.forEach(function (k) { if (!S.sheets.some(function (s) { return s.type === k; }) && S.chk[k].st !== "none") w.push(TN[k] + "の図面がまだです"); });
+    LAW3.forEach(function (k) { if (!S.sheets.some(function (s) { return s.type === k; }) && !S.chk[k].st) w.push(TN[k] + "の図面がまだです");
+      if (S.chk[k].st === "out" && !S.chk[k].n && !S.sheets.some(function (s) { return s.type === k; })) w.push(TN[k] + "の図面の名前（範囲に含まれない図面）が空欄です"); });
     S.sheets.forEach(function (s) { if (!s.mark) w.push("「" + (s.name || s.fname) + "」に印がまだです"); if (!s.maker) w.push("「" + (s.name || s.fname) + "」の作成・公表が空欄です"); });
     $("izWarn").textContent = w.length ? "まだのこと：" + w.join("／") + "。このまま作ると、PDF にも「未確認」と出ます。" : "";
   }
+  sec.querySelector(".iz-chk").addEventListener("input", function (e) {
+    var n = e.target.closest("input[data-kn]"); if (!n) return;
+    S.chk[n.getAttribute("data-kn")].n = n.value; save(); warns();
+  });
   sec.querySelector(".iz-chk").addEventListener("change", function (e) {
     var s = e.target.closest("select[data-k]"), d = e.target.closest("input[data-kd]");
-    if (s) { var k = s.getAttribute("data-k"); S.chk[k].st = s.value; if (s.value === "none" && !S.chk[k].d) S.chk[k].d = today(); checks(); save(); }
+    if (s) { var k = s.getAttribute("data-k"); S.chk[k].st = s.value; if (s.value && !S.chk[k].d) S.chk[k].d = today(); checks(); save(); }
     if (d) { S.chk[d.getAttribute("data-kd")].d = d.value; save(); }
   });
 
@@ -463,7 +496,7 @@
     var ow = Math.round(wmm * 12), oh = Math.round(hmm * 12);
     if (s.kind !== "pdf") { var up = Math.min(1, (sw * 1.6) / ow); ow = Math.round(ow * up); oh = Math.round(oh * up); }
     var c = document.createElement("canvas"); c.width = ow; c.height = oh;
-    var x = c.getContext("2d"); await o.draw(x, sx, sy, sw, sh, ow, oh);
+    var x = c.getContext("2d"); await o.draw(x, sx, sy, sw, sh, ow, oh, "print");
     var mk = null;
     if (s.mark) {
       var px = (s.mark.x * W - sx) / sw * ow, py = (s.mark.y * H - sy) / sh * oh, k = ow / wmm, r = 4.2 * k;
@@ -485,7 +518,7 @@
     var fit = Math.min(bw / sw, bh / sh), wmm = sw * fit, hmm = sh * fit, ow = Math.round(wmm * 12), oh = Math.round(hmm * 12);
     if (s.kind !== "pdf") { var up = Math.min(1, (sw * 1.6) / ow); ow = Math.round(ow * up); oh = Math.round(oh * up); }
     var c = document.createElement("canvas"); c.width = Math.max(1, ow); c.height = Math.max(1, oh);
-    await o.draw(c.getContext("2d"), sx, sy, sw, sh, c.width, c.height);
+    await o.draw(c.getContext("2d"), sx, sy, sw, sh, c.width, c.height, "print");
     return { c: c, w: wmm, h: hmm };
   }
 
@@ -511,6 +544,9 @@
       } else if (c.st === "none") {
         y1 = txt(P, "当該宅地又は建物が所在する市町村においては、水防法に基づく" + TS[k] + "の水害ハザードマップは作成されておりません。" + (c.d ? "（" + jdate(c.d) + " 市町村に確認）" : ""), 46, y1 + 1.8, 9, { w: 92 });
         y2 = txt(P, "―", 142, y2 + 1.8, 9);
+      } else if (c.st === "out") {
+        y1 = txt(P, (cityName(F.addr) || "市町村") + "が水防法に基づき作成した" + TS[k] + "の水害ハザードマップ" + (c.n ? "「" + c.n + "」" : "") + "の範囲に、当該宅地又は建物の所在地は含まれておりません。" + (c.d ? "（" + jdate(c.d) + " 確認）" : ""), 46, y1 + 1.8, 9, { w: 92 });
+        y2 = txt(P, "図面の範囲外", 142, y2 + 1.8, 9);
       } else {
         y1 = txt(P, "未確認", 46, y1 + 1.8, 9, { color: "#b91c1c", bold: true });
         y2 = txt(P, "―", 142, y2 + 1.8, 9);
@@ -549,7 +585,13 @@
       y += 9;
     }
     var footTop = 297 - 12 - 13, lg = null, lgH = 0;
-    if (s.legend) { lg = await legendImg(s, 186, 46); if (lg) lgH = lg.h + 6; }
+    if (s.legend) {
+      // 凡例は、地図の切り取りと同じくらいの縮み方にする（小さすぎて字が読めないのを防ぐ）。高さは 46〜70mm
+      var o0 = await src(s), z0 = s.mark ? (s.zoom || 1) : 1, mpu = 186 / (o0.w / z0);
+      var nw = s.legend.w * o0.w * mpu, nh = s.legend.h * o0.h * mpu, lh = clamp(nh, 46, 70);
+      if (nw * lh / nh > 186) lh = 186 * nh / nw;
+      lg = await legendImg(s, 186, lh); if (lg) lgH = lg.h + 6;
+    }
     var bh = footTop - 2 - lgH - y, bw = 186;
     var im = await cropImg(s, bw, bh), ix = 12 + (bw - im.w) / 2;
     P.imgs.push({ c: im.c, x: ix, y: y, w: im.w, h: im.h });

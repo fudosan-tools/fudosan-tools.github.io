@@ -130,6 +130,8 @@ table.hy-t tr.sum th, table.hy-t tr.sum td { font-weight: 700; border-top: 2px s
 .iz .iz-lg{position:absolute;border:2px dashed #2563eb;background:rgba(37,99,235,.08);pointer-events:none}
 .iz .iz-out{margin-top:8px}
 .iz .iz-d{font-size:13px;margin-left:8px}
+.iz .iz-dn{display:block;margin:6px 0 0}
+.iz .iz-dn input{width:100%;max-width:420px;box-sizing:border-box}
 .iz #izWarn{color:#b45309}
 .iz #izChk select{font:inherit;font-size:13px}
 @media (max-width:520px){.iz .iz-map{height:240px}.iz .iz-view{max-height:62vh}.iz .iz-seg button,.iz .iz-pg button{padding:5px 8px}}
