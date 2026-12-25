@@ -409,7 +409,7 @@ window.SHUHEN = (function () {
     if (!window.L || !el) return null;
     if (el._shuMap) { el._shuMap.remove(); el._shuMap = null; }
     var m = L.map(el, { scrollWheelZoom: false, preferCanvas: true });
-    L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", { attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル</a>｜© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>｜国土数値情報', maxZoom: 18 }).addTo(m);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors｜国土数値情報', maxZoom: 19 }).addTo(m);   // 印刷に出るので OpenStreetMap（2026-12-26 測量法の承認を避ける）
     L.circle([res.lat, res.lng], { radius: R, color: "#8b94a1", weight: 1, fill: false, dashArray: "4 4" }).addTo(m);
     if (R > 300) L.circle([res.lat, res.lng], { radius: 300, color: "#ec6b7a", weight: 1, fill: false, dashArray: "2 4" }).addTo(m);
     var ken = kenItems(res, R);

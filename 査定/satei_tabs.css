@@ -134,3 +134,4 @@ table.hy-t tr.sum th, table.hy-t tr.sum td { font-weight: 700; border-top: 2px s
 .iz #izChk select{font:inherit;font-size:13px}
 @media (max-width:520px){.iz .iz-map{height:240px}.iz .iz-view{max-height:62vh}.iz .iz-seg button,.iz .iz-pg button{padding:5px 8px}}
 .iz [hidden]{display:none !important}
+#sxLocMap .leaflet-control-attribution{font-size:8px;line-height:1.2;padding:0 3px}

@@ -45,8 +45,9 @@
   // PDF を作るとき、どの端末でも地図を同じ大きさ・同じ縮尺で写すため、作った地図を覚えておく（pdf_make.js が使う）
   if (L.Map && L.Map.addInitHook && !window.__sxMapHook) { window.__sxMapHook = 1; L.Map.addInitHook(function () { (window.__sxMaps = window.__sxMaps || []).push(this); }); }
   var map = L.map("map", { scrollWheelZoom: true }).setView([35.45, 139.55], 11);
-  L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", { maxZoom: 19, maxNativeZoom: 18, minZoom: 5,
-    attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>' }).addTo(map);
+  // 印刷・PDF に出る地図は OpenStreetMap（出典を書けば印刷して配れる）。地理院の地図に印を足して配る形は測量法の承認が要る場合があるため（2026-12-26 SHUさん「ややこしいことは避けて」）
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, maxNativeZoom: 19, minZoom: 5,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }).addTo(map);
   // 印刷では地図の枠が画面より狭くなるので、画面と同じ大きさの地図を枠のまん中に置く（査定地点が中央に来るように）
   function mapVars() { var z = map.getSize(); if (z.x > 0) { document.documentElement.style.setProperty("--mapw", z.x + "px"); document.documentElement.style.setProperty("--maph", z.y + "px"); } }
   map.on("resize load", mapVars); setTimeout(mapVars, 0);
@@ -667,7 +668,7 @@
       // 印刷では地図の枠が画面より小さくなるので、画面の大きさのまま枠のまん中に置く（査定地点が中央に来るように）
       var rmapVars = function () { var z = rmap.getSize(); if (z.x > 0) { document.documentElement.style.setProperty("--rmapw", z.x + "px"); document.documentElement.style.setProperty("--rmaph", z.y + "px"); } };
       rmap.on("resize load viewreset", rmapVars); setTimeout(rmapVars, 80);
-      L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 18, attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>' }).addTo(rmap);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 20, maxNativeZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }).addTo(rmap);   // 連たんの地図も印刷に出るので OpenStreetMap（2026-12-26）
       rmap.on("click", function (ev) {
         if (!ADDING) return;
         var e = rxState(); e.add.push([ev.latlng.lat, ev.latlng.lng]); save();
@@ -960,7 +961,7 @@
       '<footer class="gs-obi"><div class="taiyo"><span>取引態様</span><b>' + (taiyo ? esc(taiyo.replace("（仲介）", "")) : gsMiss("未選択")) + "</b>" + (taiyo === "媒介（仲介）" ? "<i>（仲介）</i>" : "") + (fee ? '<div class="fee"><span>手数料</span>' + fee + "</div>" : '<div class="fee gs-miss"><span class="scr">手数料 未選択</span><span class="prt"></span></div>') + "</div>" +
       '<div class="co"><div class="cn">' + (obi.company ? esc(obi.company) : gsMiss("業者名（2-2で入力）")) + '</div><div class="cs">' + esc([obi.office, obi.license, obi.assoc].filter(Boolean).join("　")) + "</div></div>" +
       '<div class="tel">' + (obi.phone ? '<div class="tn">TEL ' + esc(obi.phone) + "</div>" : "") + (obi.person ? '<div class="cs">担当 ' + esc(obi.person) + "</div>" : "") + "</div></footer>" +
-      '<div class="gs-foot"><span>作成日 ' + ds + "</span><span>出典：" + (c.nDocs ? "物件資料" + c.nDocs + "件、" : "") + "都市計画データ（国土数値情報）、地理院タイル</span><span>図面・記載と現況が異なる場合は現況を優先します。</span></div>";
+      '<div class="gs-foot"><span>作成日 ' + ds + "</span><span>出典：" + (c.nDocs ? "物件資料" + c.nDocs + "件、" : "") + "都市計画データ（国土数値情報）、地図 © OpenStreetMap contributors</span><span>図面・記載と現況が異なる場合は現況を優先します。</span></div>";
     $("gsSheet").innerHTML = h;
     drawGsMap(); fitSheet(); gsHints(R); gsFormSync(c, pr);
   }
@@ -1010,8 +1011,8 @@
     var w = box.clientWidth, h = box.clientHeight, z = 16; if (!w || !h) return;
     var s = Math.pow(2, z), rad = ST.pt.lat * Math.PI / 180, px = (ST.pt.lng + 180) / 360 * s * 256, py = (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * s * 256;
     var x0 = Math.floor((px - w / 2) / 256), x1 = Math.floor((px + w / 2) / 256), y0 = Math.floor((py - h / 2) / 256), y1 = Math.floor((py + h / 2) / 256), o = "";
-    for (var tx = x0; tx <= x1; tx++) for (var ty = y0; ty <= y1; ty++) o += '<img class="tile" alt="" src="https://cyberjapandata.gsi.go.jp/xyz/std/' + z + "/" + tx + "/" + ty + '.png" style="left:' + Math.round(tx * 256 - px + w / 2) + "px;top:" + Math.round(ty * 256 - py + h / 2) + 'px">';
-    box.innerHTML = o + '<span class="pin" style="left:' + w / 2 + "px;top:" + h / 2 + 'px"></span><span class="attr">地理院タイル（国土地理院）</span>';
+    for (var tx = x0; tx <= x1; tx++) for (var ty = y0; ty <= y1; ty++) o += '<img class="tile" alt="" src="https://tile.openstreetmap.org/' + z + "/" + tx + "/" + ty + '.png" style="left:' + Math.round(tx * 256 - px + w / 2) + "px;top:" + Math.round(ty * 256 - py + h / 2) + 'px">';
+    box.innerHTML = o + '<span class="pin" style="left:' + w / 2 + "px;top:" + h / 2 + 'px"></span><span class="attr">© OpenStreetMap contributors</span>';
   }
   function fitSheet() {   // 画面では A4 の紙を枠の幅に縮めて見せる（印刷は原寸）
     var st = $("gsStage"), sh = $("gsSheet"); if (!st || !sh) return;
@@ -1181,8 +1182,9 @@
     if (!ST.pt) { box.classList.remove("on"); return; }
     box.classList.add("on");
     if (!MINI) {
-      MINI = L.map("sxLocMap", { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, tap: false });
-      L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", { maxZoom: 19, maxNativeZoom: 18 }).addTo(MINI);
+      MINI = L.map("sxLocMap", { zoomControl: false, attributionControl: true, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, tap: false });
+      MINI.attributionControl.setPrefix(false);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, maxNativeZoom: 19, attribution: "© OpenStreetMap" }).addTo(MINI);
     }
     MINI.invalidateSize();
     MINI.setView([ST.pt.lat, ST.pt.lng], 16, { animate: false });
