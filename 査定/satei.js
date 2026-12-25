@@ -187,7 +187,48 @@
       if (!(window.SURVEY_TILES && window.SURVEY_TILES[key])) await script("../物件調査/data/tiles/" + key + ".js");
       SV_TILES[key] = S.prepareTile(IX, key, window.SURVEY_TILES[key]);
     }
-    return S.lookup(SV_TILES[key], lat, lng);
+    var res = S.lookup(SV_TILES[key], lat, lng);
+    try { res.kukaku = await kukakuAt(lat, lng); } catch (e) { res.kukaku = { fail: true }; }
+    return res;
+  }
+  // 土地区画整理事業の区域と都市計画道路（国土数値情報 A55・2024年度。../物件調査/scripts/build_kukaku.py で作成）
+  async function kukakuAt(lat, lng) {
+    if (!window.SX_KUKAKU_INDEX) await script("../物件調査/data/kukaku/index.js");
+    var M = window.SX_KUKAKU_INDEX, k = Math.floor((lng - M.lon0) / M.w) + "_" + Math.floor((lat - M.lat0) / M.h);
+    var out = { tochiku: [], douroM: null };
+    if (M.keys.indexOf(k) < 0) return out;
+    if (!(window.SX_KUKAKU && window.SX_KUKAKU[k])) await script("../物件調査/data/kukaku/" + k + ".js");
+    var T = window.SX_KUKAKU[k], q = M.q, kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110574;
+    var dec = function (a) { var pts = [], x = 0, y = 0; for (var i = 0; i < a.length; i += 2) { if (i === 0) { x = a[0]; y = a[1]; } else { x += a[i]; y += a[i + 1]; } pts.push([x / q, y / q]); } return pts; };
+    T.t.forEach(function (f) {
+      var inside = false;
+      f[3].forEach(function (r) {
+        var p = dec(r);
+        for (var i = 0, j = p.length - 1; i < p.length; j = i++) {
+          if ((p[i][1] > lat) !== (p[j][1] > lat) && lng < (p[j][0] - p[i][0]) * (lat - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) inside = !inside;
+        }
+      });
+      if (inside && out.tochiku.indexOf(f[0] || "土地区画整理事業") < 0) out.tochiku.push(f[0] || "土地区画整理事業");
+    });
+    T.d.forEach(function (f) {
+      f[3].forEach(function (r) {
+        var p = dec(r);
+        for (var i = 1; i < p.length; i++) {
+          var ax = (p[i - 1][0] - lng) * kx, ay = (p[i - 1][1] - lat) * ky, bx = (p[i][0] - lng) * kx, by = (p[i][1] - lat) * ky;
+          var dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+          var d = Math.hypot(ax + t * dx, ay + t * dy);
+          if (out.douroM == null || d < out.douroM) out.douroM = d;
+        }
+      });
+    });
+    return out;
+  }
+  function kukakuOther(sv) {   // 物件概要書・物件の項目の「その他の制限」に入れる文
+    var a = [], kk = sv && sv.kukaku;
+    if (!kk || kk.fail) return a;
+    if (kk.tochiku.length) a.push("土地区画整理事業の区域（" + esc(kk.tochiku.join("、")) + "）");
+    if (kk.douroM != null && kk.douroM <= 30) a.push("都市計画道路の計画線まで約" + Math.round(kk.douroM) + "m（計画区域にかかるかは要確認）");
+    return a;
   }
   function stateTxt(st, yes) { return st === "yes" ? yes : st === "nodata" ? '<span style="color:var(--caution)">データなし（役所で確認）</span>' : st === "unknown" ? "不明（役所で確認）" : "指定なし"; }
   function renderCityPlan(r) {
@@ -208,6 +249,12 @@
     rows.push(["高度地区", r.koudo ? esc(r.koudo.name) + (r.koudo.max > 0 ? "（最高" + r.koudo.max + "m）" : "") : stateTxt(r.koudoState, "")]);
     rows.push(["防火・準防火", stateTxt(r.bouka.state, esc(r.bouka.name))]);
     rows.push(["地区計画", stateTxt(r.chikuState, r.chiku.map(function (c) { return esc(c.name); }).join("、"))]);
+    if (r.kukaku && !r.kukaku.fail) {
+      var kk = r.kukaku;
+      rows.push(["土地区画整理事業", kk.tochiku.length ? "<b>区域内</b>（" + esc(kk.tochiku.join("、")) + '）<span class="s">都市計画決定された施行区域に含まれます。施行中か換地処分済みかはデータに無いため、市区町村で確認（施行中は仮換地・建築等の許可〔土地区画整理法76条〕・清算金の有無）</span>' : "区域外（都市計画データの範囲）"]);
+      rows.push(["都市計画道路", kk.douroM != null && kk.douroM <= 30 ? "<b>計画線まで約" + Math.round(kk.douroM) + 'm</b><span class="s">計画幅員によっては敷地が計画区域にかかります。区域内は建築の許可〔都市計画法53条〕が必要なため、市区町村で計画図を確認</span>'
+        : kk.douroM != null && kk.douroM <= 100 ? "計画線まで約" + Math.round(kk.douroM) + "m（敷地にかかる可能性は低い）" : "周辺100m以内に計画線なし（都市計画データの範囲）"]);
+    }
     if (r.fuchi && r.fuchi.length) rows.push(["風致地区", r.fuchi.map(function (f) { return esc(f.name); }).join("、")]);
     if (r.other && r.other.length) rows.push(["その他の地域地区", r.other.map(function (o) { return esc(o.kind + (o.name && o.name !== o.kind ? "（" + o.name + "）" : "")); }).join("、")]);
     if (r.edgeM != null && r.edgeM < 15) rows.push(["注意", "用途地域の境界まで約" + Math.round(r.edgeM) + "m（敷地がまたがる場合は過半の地域の制限）"]);
@@ -905,6 +952,7 @@
     if (chosei) other.push("市街化調整区域（建築・用途変更は都市計画法の許可が必要）");
     if (c.sv && c.sv.koudo) other.push(esc(c.sv.koudo.name));
     if (c.sv && c.sv.chiku && c.sv.chiku.length) other.push("地区計画あり");
+    other = other.concat(kukakuOther(c.sv));
     if (String(g.seigen || "").trim()) other = [esc(String(g.seigen).trim()).replace(/\n+/g, "<br>")];
     var t = tr("所在地", (full ? esc(full) : gsMiss("所在地を入力")) + (has("地番（登記）") ? '<span class="gs-sub">（地番）' + noSrc(R["地番（登記）"].h) + "</span>" : ""));
     // 交通：手で書いた文 → 資料（マイソク等）の記載 → 計算（地図で確かめていない行は、画面だけ「地図で未確認」）
@@ -1243,7 +1291,7 @@
     row("用途地域", sv ? (y ? esc(y.name) : isChosei() ? "指定なし（市街化調整区域）" : "指定なし") + (first("youto") && y && first("youto").value.indexOf(y.name.slice(0, 2)) < 0 ? '<span class="src">資料の記載：' + esc(first("youto").value) + "（要確認）</span>" : "") : fv("youto"), "所在地の入力・重要事項説明書");
     row("建ぺい率／容積率", y && (y.kenpei > 0 || y.youseki > 0) ? (y.kenpei > 0 ? y.kenpei + "%" : "—") + "／" + (y.youseki > 0 ? y.youseki + "%" : "—") + '<span class="src">都市計画データ</span>' : first("kenpei") || first("yoseki") ? (first("kenpei") ? esc(first("kenpei").value) + "%" : "—") + "／" + (first("yoseki") ? esc(first("yoseki").value) + "%" : "—") + src(Object.assign(first("kenpei") || first("yoseki"), { k: first("kenpei") ? "kenpei" : "yoseki" })) + (isChosei() ? '<span class="src">市街化調整区域：許可内容・市の基準も要確認</span>' : "") : isChosei() ? "市街化調整区域（許可内容による）" : null, "重要事項説明書・役所");
     row("防火の指定", sv ? (sv.bouka && sv.bouka.state === "yes" ? esc(sv.bouka.name) : sv.bouka && sv.bouka.state === "nodata" ? null : "指定なし") : null, "役所");
-    var oth = []; if (isChosei()) oth.push("市街化調整区域（建築・用途変更は都市計画法の許可が必要）"); if (sv && sv.koudo) oth.push(esc(sv.koudo.name)); if (sv && sv.chiku && sv.chiku.length) oth.push("地区計画あり");
+    var oth = []; if (isChosei()) oth.push("市街化調整区域（建築・用途変更は都市計画法の許可が必要）"); if (sv && sv.koudo) oth.push(esc(sv.koudo.name)); if (sv && sv.chiku && sv.chiku.length) oth.push("地区計画あり"); oth = oth.concat(kukakuOther(sv));
     row("その他の制限", oth.length ? oth.join("<br>") + '<span class="src">都市計画データ</span>' : sv ? "なし（都市計画データの範囲）" + '<span class="src">都市計画データ。条例・協定等は役所で確認</span>' : null, "重要事項説明書・役所");
     grp("取引");
     row("価格", fv("price", "万円"), "マイソク・売買契約書");

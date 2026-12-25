@@ -281,6 +281,9 @@
       ifr = f; try { restore(); } catch (e) {} restore = function () {};
       var list = pages(ifr, mode);
       if (!list.length) throw new Error("印刷する中身がありません");
+      // 調査資料（all）のときは、後ろに水害ハザードマップの位置図（satei_ichizu.js）をつなげる。ページ番号は通し
+      var IZ = mode === "all" && window.sxIchizu && window.sxIchizu.pageCount ? window.sxIchizu : null;
+      var extra = IZ ? IZ.pageCount() : 0, total = list.length + extra;
       var pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", compress: true });
       var runs = [];
       if (font64) {
@@ -293,7 +296,7 @@
       var i = 0;
       var step = function () {
         if (i >= list.length) return null;
-        var p = list[i], n = i + 1; onStep && onStep(n, list.length);
+        var p = list[i], n = i + 1; onStep && onStep(n, total);
         return window.html2canvas(ifr.contentDocument.body, {
           x: 0, y: p.y, width: W, height: Math.ceil(p.h), windowWidth: W, windowHeight: Math.max(1600, ifr.contentDocument.body.scrollHeight),
           scrollX: 0, scrollY: 0, scale: scale, useCORS: true, backgroundColor: "#ffffff", logging: false, imageTimeout: 8000
@@ -313,7 +316,7 @@
             if (font64) { putPlain(pdf, title, REP.x, 6 + 7.5 * 0.3528 + 2.5, 0, 7.5); var rt = "査定補助資料（β版）｜作成日 " + date; putPlain(pdf, rt, REP.x + REP.w - rt.length * 7.5 * 0.3528 * 0.92, 6 + 7.5 * 0.3528 + 2.5, rt.length * 7.5 * 0.3528 * 0.92, 7.5); }
           }
           if (!p.gs) {
-            pdf.addImage(strip(FOOT, n + " / " + list.length, REP.w, 7, { pt: 6.5, color: "#7b8798", ptR: 7.5, boldR: true, colorR: "#0f172a" }), "PNG", REP.x, 297 - 16 + 1, REP.w, 7, undefined, "FAST");
+            pdf.addImage(strip(FOOT, n + " / " + total, REP.w, 7, { pt: 6.5, color: "#7b8798", ptR: 7.5, boldR: true, colorR: "#0f172a" }), "PNG", REP.x, 297 - 16 + 1, REP.w, 7, undefined, "FAST");
             if (font64) { putPlain(pdf, FOOT, REP.x, 297 - 16 + 1 + 6.5 * 0.3528 + 2.5, 0, 6.5); }
           }
           cv.width = cv.height = 0; i++;
@@ -321,9 +324,12 @@
         });
       };
       return Promise.resolve(step()).then(function () {
+        if (!extra) return 0;
+        return IZ.appendTo(pdf, !!font64, list.length, total, function (n) { onStep && onStep(list.length + n, total); });
+      }).then(function (added) {
         var name = (mode === "gs" ? (title.replace("【調査資料】", "【物件概要書】") || "【物件概要書】") : title) + ".pdf";
         var blob = pdf.output("blob");
-        return { blob: blob, name: name.replace(/[\\/:*?"<>|]/g, "_"), pages: list.length, text: !!font64, runs: runs.length };
+        return { blob: blob, name: name.replace(/[\\/:*?"<>|]/g, "_"), pages: list.length + (added || 0), text: !!font64, runs: runs.length, ichizu: added || 0 };
       });
     }).then(function (r) { if (ifr) ifr.remove(); return r; }, function (e) { try { restore(); } catch (x) {} if (ifr) ifr.remove(); throw e; });
   }

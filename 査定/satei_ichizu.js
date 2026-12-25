@@ -568,7 +568,7 @@
       "浸水想定区域に入っていない場合でも、水害の危険が無いことを意味するものではありません。",
       "避難所の位置は、各図面でご確認ください。",
       "図面は、説明の時点で市町村が提供しているものを使用しています（公表・改定の時期は各図面に記載）。"].forEach(function (t) { y = txt(P, "・" + t, 14, y, 9, { w: 184 }); });
-    txt(P, "1 / " + pages, 198, 285, 7.5, { right: true, color: "#64748b" });
+    txt(P, PGL(1, pages), 198, 285, 7.5, { right: true, color: "#64748b" });
     return P;
   }
   async function sheetPage(it, n, pages) {
@@ -607,7 +607,7 @@
     line(P, 12, fy - 1, 198, fy - 1, "#cbd5e1", 0.2);
     fy = txt(P, "出典：" + (s.maker || "（作成者が未入力）") + "「" + (s.name || s.fname) + "」。" + FOOT1, 12, fy, 7.5, { w: 186, color: "#334155" });
     txt(P, FOOT2, 12, fy, 7.5, { w: 186, color: "#334155" });
-    txt(P, n + " / " + pages, 198, 285, 7.5, { right: true, color: "#64748b" });
+    txt(P, PGL(n, pages), 198, 285, 7.5, { right: true, color: "#64748b" });
     return P;
   }
   function advOf(c) { var n = c.charCodeAt(0); return n < 0x2000 || (n >= 0xFF61 && n <= 0xFF9F) ? 500 : 1000; }
@@ -618,30 +618,45 @@
     pdf.setFontSize(r.pt);
     pdf.text(t, r.x, r.y, { renderingMode: "invisible", horizontalScale: natmm > 0 ? clamp(r.w / natmm, 0.2, 5) : 1 });
   }
-  async function make(onStep) {
-    await jspdf();
-    var font64 = await textFont();
-    var list = S.sheets.slice().sort(function (a, b) { var o = { flood: 0, naisui: 1, takashio: 2, ref: 3 }; return o[a.type] - o[b.type]; })
+  var PGL = function (n, pages) { return n + " / " + pages; };   // ページ番号の書き方（調査資料につなげるときは通しの番号）
+  function sheetList() {
+    return S.sheets.slice().sort(function (a, b) { var o = { flood: 0, naisui: 1, takashio: 2, ref: 3 }; return o[a.type] - o[b.type]; })
       .map(function (s, i) { return { s: s, no: i + 2 }; });
-    var pages = list.length + 1;
-    var pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", compress: true }), hasFont = false;
-    if (font64) { try { pdf.addFileToVFS("sx_text.ttf", font64); pdf.addFont("sx_text.ttf", "SxText", "normal", "Identity-H"); pdf.setFont("SxText", "normal"); hasFont = true; } catch (e) { hasFont = false; } }
-    var put = function (P, first) {
-      if (!first) pdf.addPage("a4", "portrait");
+  }
+  // pdf にページを足す（first=true のときは今のページに描く）
+  async function addPages(pdf, hasFont, first, onStep) {
+    var list = sheetList(), pages = list.length + 1;
+    var put = function (P, isFirst) {
+      if (!isFirst) pdf.addPage("a4", "portrait");
       pdf.addImage(P.c.toDataURL("image/png"), "PNG", 0, 0, 210, 297, undefined, "FAST");
       P.imgs.forEach(function (im) { pdf.addImage(im.c.toDataURL("image/jpeg", 0.9), "JPEG", im.x, im.y, im.w, im.h, undefined, "FAST"); im.c.width = im.c.height = 0; });
       if (hasFont) P.runs.forEach(function (r) { putRun(pdf, r); });
       P.c.width = P.c.height = 0;
     };
     onStep && onStep(1, pages);
-    put(summaryPage(pages, list), true);
+    put(summaryPage(pages, list), first);
     for (var i = 0; i < list.length; i++) {
       onStep && onStep(i + 2, pages);
       put(await sheetPage(list[i], i + 2, pages), false);
       await new Promise(function (ok) { setTimeout(ok, 20); });
     }
+    return pages;
+  }
+  async function make(onStep) {
+    await jspdf();
+    var font64 = await textFont();
+    var pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", compress: true }), hasFont = false;
+    if (font64) { try { pdf.addFileToVFS("sx_text.ttf", font64); pdf.addFont("sx_text.ttf", "SxText", "normal", "Identity-H"); pdf.setFont("SxText", "normal"); hasFont = true; } catch (e) { hasFont = false; } }
+    var pages = await addPages(pdf, hasFont, true, onStep);
     var name = ("【重説添付】水害ハザードマップ_" + (F.addr || "物件")).replace(/[\\/:*?"<>|\s]/g, "_") + ".pdf";
     return { blob: pdf.output("blob"), name: name, pages: pages, text: hasFont };
+  }
+  // 調査資料（pdf_make.js）の後ろにつなげる。offset＝前のページ数、total＝全部のページ数
+  async function appendTo(pdf, hasFont, offset, total, onStep) {
+    if (!S.sheets.length) return 0;
+    var keep = PGL; PGL = function (n) { return (offset + n) + " / " + total; };
+    try { if (hasFont) pdf.setFont("SxText", "normal"); return await addPages(pdf, hasFont, false, onStep); }
+    finally { PGL = keep; }
   }
   function panel(html) {
     var d = $("izPanel");
@@ -683,5 +698,10 @@
   }
   refresh();
   document.addEventListener("sx:facts", refresh);
-  window.sxIchizu = { state: function () { return S; }, make: make };   // 確かめ用
+  window.sxIchizu = {
+    state: function () { return S; }, make: make,                                     // 確かめ用
+    pageCount: function () { return S.sheets.length ? S.sheets.length + 1 : 0; },     // 調査資料につなげるページ数
+    appendTo: appendTo, sample: sample, depthOf: depthOf, sheets: sheetList,
+    loaded: function () { return LOADED; }
+  };
 })();
