@@ -883,6 +883,7 @@
   }
   function renderSheet(R, c) {
     GS_LAST = { R: R, c: c };
+    clearTimeout(window.__sxFactsT); window.__sxFactsT = setTimeout(function () { try { document.dispatchEvent(new Event("sx:facts")); } catch (e) {} }, 30);
     var g = ST.gs || {}, obi = obiLoad(), chosei = isChosei();
     var has = function (k) { return R[k] && !R[k].miss; };
     var V = function (k, man, missTxt) { if (man != null && String(man).trim()) return esc(String(man).trim()); return has(k) ? noSrc(R[k].h) : gsMiss(missTxt); };
@@ -1425,6 +1426,18 @@
   // ---------------------------------------------------------------- 05〜07 まとめ
   function parcelDocs() { return ST.docs.filter(function (d) { return d.type !== "lease"; }); }
   function parcels() { return T.judgeParcels(parcelDocs(), {}, []); }
+  // 費用の計算（satei_hiyou.js）に渡す、案件の数字。価格は万円・面積は㎡・評価額は万円・築年は YYYY-MM-DD（2026-12-26 タブ分け）
+  window.sxFacts = function () {
+    var docs = parcelDocs(), m = docs.length ? X.merge(docs) : {}, ps = docs.length ? parcels() : [], sum = T.summary(ps);
+    var num = function (v) { var n = parseFloat(String(v == null ? "" : v).normalize("NFKC").replace(/[,，\s㎡万円]/g, "")); return n > 0 ? n : 0; };
+    var first = function (k) { return m[k] && m[k].length ? m[k][0].value : ""; };
+    var g = ST.gs || {}, bl = ps.filter(function (p) { return p.kind === "bldg"; }), hon = ps.filter(function (p) { return p.kind === "land" && p.role === "本地"; });
+    var builtTxt = (bl[0] && bl[0].newBuilt) || first("built") || g.chiku || "";
+    return { addr: ST.pt ? ST.pt.label : first("address"), pt: ST.pt ? { lat: ST.pt.lat, lng: ST.pt.lng } : null, pid: ST.pid || "",
+      price: num(g.price) || num(first("price")), landM2: num(sum.hon) || num(first("land")), floorM2: num(sum.floor) || num(g.bArea) || num(first("bldg")) || num(first("senyu")),
+      evalLand: num(first("evalLand")), evalBldg: num(first("evalBldg")), builtTxt: builtTxt, built: RC && RC.isoOf ? (RC.isoOf(builtTxt) || "") : "",
+      kind: gsKind(GS_LAST ? GS_LAST.c : null), nLand: hon.length, nBldg: bl.length, chosei: isChosei() };
+  };
   function renderAll() { renderGaiyou(); renderArea(); renderRights(); renderShape(); if (RX.M && !$("rentanBody").hidden) { renderRentanInputs(); renderRentanChecks(); } }
 
   var CHECK_FIELDS = [["land", "土地面積", "㎡"], ["bldg", "建物面積", "㎡"], ["senyu", "専有面積", "㎡"], ["chimoku", "地目"], ["kenri", "土地の権利"], ["shido", "私道負担"], ["structure", "構造"], ["built", "建築年月"], ["price", "価格", "万円"]];
@@ -1728,7 +1741,10 @@
   (function () {
     var links = [].slice.call(document.querySelectorAll(".rail a[href^='#s']")); if (!links.length) return;
     var heads = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); }).filter(Boolean), tick = 0;
-    function spy() { tick = 0; var cur = heads[0].id; heads.forEach(function (h) { if (h.getBoundingClientRect().top < 140) cur = h.id; }); links.forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + cur); }); }
+    // タブ分け（2026-12-26）：目次で見えている章（今のタブ）だけで決める。足された章（費用など）も拾う
+    function spy() { tick = 0; links = [].slice.call(document.querySelectorAll(".rail a[href^='#s']")).filter(function (a) { return a.offsetParent !== null; });
+      var hs = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); }).filter(Boolean); if (!hs.length) return;
+      var cur = hs[0].id; hs.forEach(function (h) { if (h.getBoundingClientRect().top < 170) cur = h.id; }); [].forEach.call(document.querySelectorAll(".rail a"), function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + cur); }); }
     window.addEventListener("scroll", function () { if (!tick) tick = requestAnimationFrame(spy); }, { passive: true }); spy();
   })();
   $("resetAll").addEventListener("click", function () {

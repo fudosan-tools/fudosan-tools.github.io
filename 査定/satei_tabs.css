@@ -1,0 +1,101 @@
+/* 査定β版：5つのタブと、タブの中の費用の計算（2026-12-26）。画面だけ。印刷・PDF は今までどおり全部の章を出す */
+.sx-tabs { display: none; }
+@media screen {
+  .sx-tabs { display: block; position: sticky; top: 46px; z-index: 950; background: var(--sheet); border-bottom: 1px solid var(--rule); }
+  .sx-tabs .in { max-width: 1440px; margin: 0 auto; padding: 0 24px; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .sx-tabs .in::-webkit-scrollbar { display: none; }
+  .sx-tabs button { position: relative; flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 18px 7px; font: inherit; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--ink-2); cursor: pointer; text-align: left; }
+  .sx-tabs button b { font-size: 15px; font-weight: 700; letter-spacing: .02em; }
+  .sx-tabs button small { font-size: 11px; color: var(--muted); }
+  .sx-tabs button:hover { color: var(--ink); }
+  .sx-tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+  .sx-tabs button.on b { color: var(--ink); }
+  .sx-tabs .n { display: inline-block; margin-left: 6px; vertical-align: 1px; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 9px; background: var(--caution, #b7791f); color: #fff; font: 700 11px/18px var(--num, inherit); text-align: center; font-style: normal; }
+  .sx-tabs .n[hidden] { display: none; }
+
+  /* 今のタブ以外の章は、高さ0で見えなくする（消さない：地図の大きさを保つため） */
+  body.has-tabs main.page > [data-tab] { transition: none; }
+  body[data-tab="chosa"] main.page > [data-tab]:not([data-tab="chosa"]),
+  body[data-tab="satei"] main.page > [data-tab]:not([data-tab="satei"]),
+  body[data-tab="shiire"] main.page > [data-tab]:not([data-tab="shiire"]),
+  body[data-tab="hanbai"] main.page > [data-tab]:not([data-tab="hanbai"]),
+  body[data-tab="keiyaku"] main.page > [data-tab]:not([data-tab="keiyaku"]) {
+    height: 0 !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: hidden !important; visibility: hidden !important; pointer-events: none;
+  }
+  /* 左の目次も今のタブの分だけ */
+  body[data-tab="chosa"] .rail a[data-tab]:not([data-tab="chosa"]),
+  body[data-tab="satei"] .rail a[data-tab]:not([data-tab="satei"]),
+  body[data-tab="shiire"] .rail a[data-tab]:not([data-tab="shiire"]),
+  body[data-tab="hanbai"] .rail a[data-tab]:not([data-tab="hanbai"]),
+  body[data-tab="keiyaku"] .rail a[data-tab]:not([data-tab="keiyaku"]) { display: none; }
+  body.has-tabs .rail-g { display: none; }
+  body.has-tabs .rail-in { top: calc(var(--sx-nav-h, 47px) + var(--sx-tabs-h, 60px) + 12px); }
+  .sx-tabs { top: var(--sx-nav-h, 47px); }
+  body.has-tabs .rail a i { display: none; }
+  /* 章の番号（1・2-1…）は印刷の資料の番号なので、タブの画面では出さない */
+  body.has-tabs .sx h2 .no, body.has-tabs h2 .no { display: none; }
+  body.has-tabs .part-no { display: none; }
+  body.has-tabs main.page > [data-tab]:first-of-type { margin-top: 0; }
+  /* 物件・調査以外のタブの先頭の章は、上の余白を詰める */
+  body.has-tabs .part { margin-top: 28px; }
+
+  /* 仕入のタブに章が無い（代理査定はログインした管理者だけ）ときの案内は不要：費用の計算が入る */
+}
+@media screen and (max-width: 1080px) {
+  /* 目次が横の帯になる幅では、タブの帯のすぐ下に付ける */
+  body.has-tabs .rail { top: calc(var(--sx-nav-h, 47px) + var(--sx-tabs-h, 60px)); }
+}
+@media screen and (max-width: 900px) {
+  .sx-tabs .in { padding: 0 6px; gap: 0; }
+  .sx-tabs button { padding: 9px 12px 8px; }
+  .sx-tabs button b { font-size: 14px; }
+  .sx-tabs button small { display: none; }
+  /* スマホは目次の横の帯をやめる（タブと2段になって画面がせまくなるため） */
+  body.has-tabs .rail { display: none; }
+}
+
+/* ---- 費用の計算 ---- */
+.hy-lead { margin: 0 0 12px; color: var(--ink-2); }
+.hy-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 18px; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper, transparent); }
+.hy-f { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.hy-l { font-size: 12.5px; color: var(--ink-2); }
+.hy-in { display: flex; align-items: center; gap: 6px; }
+.hy-in input, .hy-in select { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 6px 8px; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--sheet); color: var(--ink); box-sizing: border-box; }
+.hy-in em { font-style: normal; font-size: 12.5px; color: var(--muted); white-space: nowrap; min-width: 2.4em; }
+.hy-src { font-size: 11.5px; color: var(--muted); min-height: 1.2em; }
+.hy-src.man { color: var(--accent); }
+.hy-x[hidden] { display: none; }
+.hy-cks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.hy-c { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.hy-c input { width: 16px; height: 16px; accent-color: var(--accent); }
+.hy-res { margin-top: 12px; }
+table.hy-t { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.hy-t th, table.hy-t td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+table.hy-t th { font-weight: 500; color: var(--ink); width: 34%; background: none; }
+table.hy-t td.v { text-align: right; white-space: nowrap; font-family: var(--num, inherit); font-variant-numeric: tabular-nums; width: 9em; }
+table.hy-t td.d { font-size: 12px; color: var(--muted); }
+table.hy-t tr.sum th, table.hy-t tr.sum td { font-weight: 700; border-top: 2px solid var(--rule-strong); border-bottom: 0; color: var(--ink); }
+.hy-na { color: var(--caution, #b7791f); font-size: 12.5px; white-space: normal; }
+.hy-out { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 6px; }
+.hy-out > div { flex: 1 1 140px; padding: 10px 14px; border: 1px solid var(--rule); border-radius: 8px; }
+.hy-out span { display: block; font-size: 12px; color: var(--muted); }
+.hy-out b { font-size: 18px; font-family: var(--num, inherit); font-variant-numeric: tabular-nums; color: var(--ink); }
+.hy-out .main { border-color: var(--accent); background: var(--accent-weak, transparent); }
+.hy-out .main b { font-size: 22px; }
+.hy-wait { color: var(--muted); font-size: 14px; padding: 12px 0; margin: 0; }
+.hy-list { margin: 0 0 10px; padding-left: 1.3em; font-size: 14px; line-height: 1.75; }
+.hy-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+@media screen and (max-width: 520px) {
+  .hy-form { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  table.hy-t th { width: auto; }
+  table.hy-t, table.hy-t tbody, table.hy-t tr, table.hy-t th, table.hy-t td { display: block; width: auto !important; }
+  table.hy-t tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-bottom: 1px solid var(--rule); padding: 6px 0; }
+  table.hy-t th, table.hy-t td { border: 0; padding: 2px 4px; }
+  table.hy-t td.d { grid-column: 1 / -1; }
+  table.hy-t tr.sum { border-top: 2px solid var(--rule-strong); }
+}
+@media screen {
+  /* 章へ移ったとき、上に付いた帯で見出しが隠れないように */
+  body.has-tabs main.page h2[id], body.has-tabs main.page .part { scroll-margin-top: calc(var(--sx-nav-h, 47px) + var(--sx-tabs-h, 60px) + 14px); }
+}
+@media screen and (max-width: 400px) { .sx-tabs button { padding: 9px 9px 8px; } .sx-tabs button b { font-size: 13.5px; } }
