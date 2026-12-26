@@ -1501,7 +1501,8 @@
     return { addr: ST.pt ? ST.pt.label : first("address"), pt: ST.pt ? { lat: ST.pt.lat, lng: ST.pt.lng } : null, pid: ST.pid || "",
       price: num(g.price) || num(first("price")), landM2: num(sum.hon) || num(first("land")), floorM2: num(sum.floor) || num(g.bArea) || num(first("bldg")) || num(first("senyu")),
       evalLand: num(first("evalLand")), evalBldg: num(first("evalBldg")), builtTxt: builtTxt, built: RC && RC.isoOf ? (RC.isoOf(builtTxt) || "") : "",
-      kind: gsKind(GS_LAST ? GS_LAST.c : null), nLand: hon.length, nBldg: bl.length, chosei: isChosei() };
+      kind: gsKind(GS_LAST ? GS_LAST.c : null), nLand: hon.length, nBldg: bl.length, chosei: isChosei(),
+      structure: (bl[0] && bl[0].structure) || first("structure") || "", road: first("road") || "", rosenka: num(first("rosenka")) };
   };
   function renderAll() { renderGaiyou(); renderArea(); renderRights(); renderShape(); if (RX.M && !$("rentanBody").hidden) { renderRentanInputs(); renderRentanChecks(); } }
 

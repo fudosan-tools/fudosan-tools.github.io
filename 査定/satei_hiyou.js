@@ -23,11 +23,13 @@
     var a = store(), o = a[pid()] || (a[pid()] = {}); if (v === "" || v == null) delete o[k]; else o[k] = v; try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) {} }
 
   // 案件の値（資料から）と、手で入れた値。手で入れた値が先
-  var FACT = { price: "price", sellPrice: "price", buyPrice: "price", evalLand: "evalLand", evalBldg: "evalBldg", floorM2: "floorM2", landM2: "landM2", built: "built", nReal: null };
+  var FACT = { price: "price", sellPrice: "price", buyPrice: "price", evalLand: "evalLand", evalBldg: "evalBldg", floorM2: "floorM2", landM2: "landM2", built: "built", nReal: null, rosenka: "rosenka", age: null, struct: null };
   function factOf(k) {
     if (k === "nReal") { var n = (F.nLand || 0) + (F.nBldg || 0); return n > 0 ? n : ""; }
     if (k === "house") return F.nBldg > 0 || (F.kind && F.kind !== "売地") ? "1" : "";
     if (k === "saleDate" || k === "buyDate") return today();
+    if (k === "age") return ageOf(F.built);
+    if (k === "struct") return structCodeOf(F.structure);
     var f = FACT[k]; return f && F[f] ? F[f] : "";
   }
   function val(k) { var o = mine(); return k !== "price" && o[k] != null ? o[k] : factOf(k); }
@@ -59,6 +61,78 @@
     return { html: h + "</tbody></table></div>", total: tot };
   }
   function needPrice() { return '<p class="hy-wait">価格を入れると計算します（販売タブの「販売条件」の価格、または上の欄）。</p>'; }
+
+  // ---------------------------------------------------------------- 査定：積算（土地＝面積×前面道路の相続税路線価、建物＝再調達単価×延床×残耐用÷耐用）
+  // 2026-12-27 SHUさん「前面道路の路線価からの積算がなくない？」。式は積算の目安（../シミュレーター/sekisan_calc.js＝window.SEKISAN）と同じ。
+  // 路線価は道路ごとなので、住所から数字を決めない。国税庁の路線価図のページを出し、前面道路の数字を読んで入れてもらう（記憶 fudosan-sekisan-formula）。
+  var SK = window.SEKISAN, RZ = { want: "", ready: "" };
+  function structCodeOf(t) {
+    t = String(t || "").normalize("NFKC");
+    if (/鉄骨鉄筋|SRC/i.test(t)) return "src";
+    if (/鉄筋コンクリート|RC|コンクリート/i.test(t)) return "rc";
+    if (/軽量鉄骨/.test(t)) return "ls3";
+    if (/鉄骨|S造/.test(t)) return "s";
+    if (/木造|W造/.test(t)) return "w";
+    return "";
+  }
+  function ageOf(iso) {
+    var m = /^(\d{4})-(\d{2})/.exec(String(iso || "")); if (!m) return "";
+    var d = new Date(), a = d.getFullYear() - +m[1] - (d.getMonth() + 1 < +m[2] ? 1 : 0);
+    return a >= 0 ? a : "";
+  }
+  // 国税庁の路線価図の索引（全国の目次 → その都道府県のファイル）を、要るときだけ読む
+  function rosenkaIdx(addr) {
+    if (!SK || !addr) return null;
+    var base = "../シミュレーター/data/rosenka/", a = String(addr).normalize("NFKC").replace(/\s/g, "");
+    function load(src, done) { var sc = document.createElement("script"); sc.src = base + src; sc.onload = sc.onerror = done; document.head.appendChild(sc); }
+    var idx = window.ROSENKA_INDEX;
+    if (!idx) { if (RZ.want !== "idx") { RZ.want = "idx"; load("index.js", calcAll); } return null; }
+    var pref = Object.keys(idx.prefs).filter(function (p) { return a.indexOf(p) === 0; })[0], P = pref && idx.prefs[pref];
+    if (P && !(window.ROSENKA_PREFS && window.ROSENKA_PREFS[pref])) { if (RZ.want !== pref) { RZ.want = pref; load("p_" + P.no + ".js", calcAll); } return null; }
+    return SK.findRosenkaMaps(idx, addr);
+  }
+  function rosenkaLinks() {
+    var f = rosenkaIdx(F.addr), idx = window.ROSENKA_INDEX;
+    if (!F.addr) return '<p class="small muted">所在地を入れると、国税庁の路線価図のページを出します。</p>';
+    if (!f) return idx ? '<p class="small muted">この所在地の路線価図の索引が見つかりませんでした。<a target="_blank" rel="noopener" href="https://www.rosenka.nta.go.jp/">国税庁 路線価図・評価倍率表</a></p>' : '<p class="small muted">路線価図の索引を読みこんでいます…</p>';
+    var y = "令和" + idx.meta.reiwa + "年分";
+    if (f.town) return '<p class="hy-links"><span class="small">' + esc(f.city + f.town) + " の路線価図（" + y + "）：</span>" +
+      f.nums.map(function (n) { return '<a class="btn" target="_blank" rel="noopener" href="' + SK.rosenkaMapUrl(idx, f, n) + '">' + n + "</a>"; }).join("") +
+      '</p><p class="small muted">物件が接する道路の数字を読んで、上の欄に入れてください（例：300D は 300千円/㎡＝30万円/㎡。英字は借地権割合）。番地で1枚に絞れないので、町にかかる図を全部出しています。</p>';
+    if (!f.city) return '<p class="small muted">路線価図の一覧にこの市区町村がありません（倍率地域の可能性）。<a target="_blank" rel="noopener" href="' + SK.bairitsuCityUrl(idx, f) + '">評価倍率表</a></p>';
+    return '<p class="small muted">' + esc(f.city) + ' の索引にこの町名がありません（倍率地域か、住所の書き方のちがい）。<a target="_blank" rel="noopener" href="' + SK.rosenkaCityUrl(idx, f) + '">町名の一覧</a>　<a target="_blank" rel="noopener" href="' + SK.bairitsuCityUrl(idx, f) + '">評価倍率表</a></p>';
+  }
+  ALL.sekisan = {
+    tab: "satei", h: "sHySekisan", title: "積算価格（土地＋建物）",
+    lead: "金融機関の担保評価でよく使われる形です。土地＝土地面積×前面道路の相続税路線価、建物＝再調達単価×延床面積×残りの耐用年数÷法定耐用年数。相続税評価の補正（奥行・不整形など）は入れていません。",
+    form: fi("rosenka", "前面道路の相続税路線価", "千円/㎡", "下の路線価図で読む") + fi("landM2", "土地の面積", "㎡", "") +
+      sel("struct", "建物の構造", [["", "（資料から）"], ["w", "木造（22年）"], ["ls3", "軽量鉄骨 3mm以下（19年）"], ["ls4", "軽量鉄骨 3〜4mm（27年）"], ["s", "重量鉄骨（34年）"], ["rc", "RC（47年）"], ["src", "SRC（47年）"]]) +
+      fi("floorM2", "建物の延床面積", "㎡", "") + fi("age", "築年数", "年", "") + fi("unitMan", "再調達単価", "万円/㎡", "空欄は金融機関の目安（木造15・鉄骨18・RC20）"),
+    calc: function () {
+      if (!SK) return '<p class="hy-wait">積算の部品を読みこめませんでした。</p>';
+      var rz = num("rosenka"), land = num("landM2"), st = val("struct") || structCodeOf(F.structure) || "", fl = num("floorM2"), ageV = val("age"), age = parseFloat(ageV);
+      var unit = num("unitMan") ? num("unitMan") * 1e4 : st ? SK.UNIT_PRESETS.bank[st] : 0;
+      var landV = rz && land ? Math.round(land * rz * 1000) : null;
+      var B = st && fl && ageV !== "" && !isNaN(age) ? SK.building({ struct: st, unit: unit, floorM2: fl, age: age, over: "zero" }) : null;
+      var rows = [
+        ["土地", landV != null ? landV : rz ? "土地の面積を入れてください" : "前面道路の路線価を入れてください", landV != null ? esc(SK.fmtM2(land)) + " × " + rz.toLocaleString("ja-JP") + "千円/㎡" : ""],
+        ["建物", B ? B.value : !fl ? "延床面積を入れてください" : !st ? "構造を選んでください" : "築年数を入れてください",
+          B ? esc(B.name) + "：" + (unit / 1e4).toLocaleString("ja-JP") + "万円/㎡ × " + esc(SK.fmtM2(fl)) + "＝再調達 " + man(B.full) + " × 残り" + B.remain + "年÷" + B.life + "年" + (B.expired ? "（耐用年数を過ぎているので0円）" : "") : ""]
+      ];
+      var t = table(rows, landV != null ? "積算価格" : "");   // 土地が出ないうちは合計を出さない（建物だけの額を積算と見まちがえないように）
+      var h = (landV != null || B) ? t.html : '<p class="hy-wait">前面道路の路線価を入れると計算します。</p>';
+      if (landV != null && F.price > 0) {
+        var P = F.price * 1e4, r = t.total / P;
+        h += '<div class="hy-out"><div><span>積算価格</span><b>' + man(t.total) + '</b></div><div><span>価格（販売条件・資料）</span><b>' + man(P) + '</b></div><div class="main"><span>積算÷価格</span><b>' + Math.round(r * 100) + "%</b></div></div>";
+      }
+      if (landV != null) h += '<p class="small muted">路線価は公示価格の約8割の水準です（国税庁）。時価の目安にするときは ÷0.8 して ' + man(landV / 0.8) + "（土地）。</p>";
+      if (/建築基準法外|基準法外|再建築不可|接道なし|未接道/.test(String(F.road || ""))) h += '<p class="small"><span class="flag red">再建築不可</span>接道が建築基準法の道路ではないため、金融機関によっては担保評価を大きく下げるか、対象外とします。積算は参考にとどめ、融資先に確認してください。</p>';
+      h += rosenkaLinks();
+      var q = new URLSearchParams(); if (F.addr) q.set("addr", F.addr); if (land) q.set("area", land); if (rz) q.set("rosenka", rz); if (fl) q.set("floor", fl); if (F.built) q.set("built", String(F.built).slice(0, 4)); if (st) q.set("struct", st); if (F.road) q.set("road", F.road);
+      h += '<p class="hy-links"><a class="btn link" target="_blank" rel="noopener" href="../シミュレーター/sekisan.html?' + q.toString() + '">補正も入れて計算する（積算の目安）</a></p>';
+      return h;
+    }
+  };
 
   // ---------------------------------------------------------------- 査定：売却時の諸費用と手取り（売主様向け）
   ALL.sell = {
@@ -209,13 +283,13 @@
   };
 
   // ---------------------------------------------------------------- 画面に置く・計算する
-  var ORDER = ["sell", "buy", "anbun", "buyer", "anbun2", "inshi", "hazard"];
+  var ORDER = ["sekisan", "sell", "buy", "anbun", "buyer", "anbun2", "inshi", "hazard"];
   function place() {
     var s8 = $("s8"), notes = s8 && s8.closest("main > *");
     ORDER.forEach(function (k) {
       var P = ALL[k], id = "hy_" + k; if ($(id)) return;
       var sec = section(id, P.tab, P.h, P.title, P.lead, (P.form ? '<div class="hy-form">' + P.form + "</div>" : "") + '<div class="hy-res" id="hyr_' + k + '"></div>');
-      if (k === "sell" && notes) notes.before(sec);
+      if ((k === "sell" || k === "sekisan") && notes) notes.before(sec);
       else if (P.tab === "hanbai" && $("blkForm")) $("blkForm").after(sec);
       else { var last = main.lastElementChild; last.before(sec); }
     });
