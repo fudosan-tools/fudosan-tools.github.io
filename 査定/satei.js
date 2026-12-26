@@ -801,7 +801,14 @@
     var text = d.text || "", type = forced || (SC.isLease(text, d.name) ? "lease" : null);
     if (type === "lease") { d.type = "lease"; d.fields = SC.parseLease(text); return d; }
     var r = X.extract(text, type, d.name);
-    if (d.again && d.again.length && r.fields.parcels) T.reread(r.fields.parcels, d.again.map(function (x) { return X.extract(x, r.type, d.name).fields.parcels; }));
+    if (d.again && d.again.length && r.fields.parcels) {
+      T.reread(r.fields.parcels, d.again.map(function (x) { return X.extract(x, r.type, d.name).fields.parcels; }));
+      // 読み直しで決めた値を、資料の項目にも入れなおす（面積・新築の年）
+      var lp = r.fields.parcels.filter(function (x) { return x.kind === "land"; }).sort(function (a, b) { return (b.area || 0) - (a.area || 0); })[0], bp = r.fields.parcels.filter(function (x) { return x.kind === "bldg"; })[0];
+      if (lp && lp.area != null) r.fields.land = lp.area;
+      if (bp && bp.floorArea != null) r.fields.bldg = bp.floorArea;
+      if (bp && bp.newBuilt && X.ymOf(bp.newBuilt)) r.fields.built = X.ymOf(bp.newBuilt);
+    }
     if (d.red && r.fields.parcels) r.fields.parcels.forEach(function (x) { x.redacted = true; });
     d.type = r.type; d.fields = r.fields;
     if (r.type === "sokuryo") { d.fields.coords = SC.surveyRows(text); d.fields.surveyArea = SC.surveyArea(text); }
@@ -809,7 +816,7 @@
   }
   function addDoc(name, res, extra) {
     var d = Object.assign({ id: newId(), name: name, text: res.text || "", again: res.again, red: res.red || 0, ocr: !!res.ocr, note: res.note || "" }, extra || {});
-    analyzeDoc(d); ST.docs.push(d);
+    analyzeDoc(d, d.forced); ST.docs.push(d);
     if (res.preview) PREVIEW[d.id] = res.preview;
     save(); renderDocs();
   }
@@ -819,6 +826,14 @@
       try {
         var res = await R.read(files[i], function (m) { st.textContent = "（" + (i + 1) + "／" + files.length + "）" + m; });
         if (!res.preview && /^image\//.test(files[i].type)) res.preview = URL.createObjectURL(files[i]);   // 画像の資料（公図など）は、その場だけ画像を表示する
+        // 概要書・謄本・評価証明などを1つにまとめたPDFは、資料ごと（謄本は1通ごと）に分けて読む（2026-12-26）
+        if (res.parts && res.parts.length > 1) {
+          var fname = files[i].name;
+          res.parts.forEach(function (pt, k) { addDoc(fname + "（" + pt.label + "）", { text: pt.text, again: pt.again, ocr: pt.ocr, red: pt.kind === "touki" ? res.red : 0, note: pt.ocr ? "画像から読んだ文です。数字を必ず資料と見くらべてください。" : "", preview: k ? null : res.preview },
+            // ファイル名の「概要書」などで、謄本の部分まで概要書と判定しないよう、ページから分かった種類を使う
+            { forced: X.TYPE_BY_ID[pt.kind] ? pt.kind : "other" }); });
+          done++; continue;
+        }
         addDoc(files[i].name, res); done++;
       } catch (e) { bad.push(files[i].name + "（" + (e && e.message || e) + "）"); }
     }
@@ -1294,7 +1309,7 @@
     var oth = []; if (isChosei()) oth.push("市街化調整区域（建築・用途変更は都市計画法の許可が必要）"); if (sv && sv.koudo) oth.push(esc(sv.koudo.name)); if (sv && sv.chiku && sv.chiku.length) oth.push("地区計画あり"); oth = oth.concat(kukakuOther(sv));
     row("その他の制限", oth.length ? oth.join("<br>") + '<span class="src">都市計画データ</span>' : sv ? "なし（都市計画データの範囲）" + '<span class="src">都市計画データ。条例・協定等は役所で確認</span>' : null, "重要事項説明書・役所");
     grp("取引");
-    row("価格", fv("price", "万円"), "マイソク・売買契約書");
+    row("価格", fv("price", "万円") || fv("priceNote"), "マイソク・売買契約書");
     row("現況", fv("genkyo"), "マイソク・現地");
     row("引渡し", fv("hikiwatashi"), "マイソク");
     // 手入力（2026-12-10 SHUさん「読み取れなかった部分を手打ちで入力できるように」）：入れた値を資料・自動より優先する

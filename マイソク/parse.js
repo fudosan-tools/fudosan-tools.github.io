@@ -236,13 +236,14 @@
     ["youto", "用途地域"],
     ["kenpei", "建ぺい率|建蔽率"],
     ["yoseki", "容積率"],
-    ["road", "接道状況|接道|前面道路"],
+    ["road", "接道状況|接面道路|接道|前面道路"],
     ["genkyo", "現況"],
-    ["hikiwatashi", "引渡し可能年月|引渡可能時期|引渡し時期|引渡時期|引渡し|引渡|入居可能時期|入居可能日|入居時期|入居日|入居"],
+    ["hikiwatashi", "引渡し期日|引渡期日|引渡し日|引渡日|引渡し可能年月|引渡可能時期|引渡し時期|引渡時期|引渡し|引渡|入居可能時期|入居可能日|入居時期|入居日|入居"],
     ["taiyo", "取引態様|取引形態"],
     ["parking", "駐車場"],
     ["setsubi", "設備・条件|設備・仕様|主な設備|設備"],
     ["biko", "備考|特記事項|その他"],
+    ["combo_chimoku_kenri", "地目[・\\/／]権利|地目[・\\/／]土地権利"],
     ["chimoku", "地目"],
     ["shido", "私道負担面積|私道負担"],
     ["kenri", "土地権利|土地の権利|敷地の権利形態|敷地権利|権利形態"],
@@ -343,7 +344,8 @@
         case "bldg": set("bldg", parseArea(v)); break;
         case "area_generic": break;   // 種類が決まってから
         case "balcony": set("balcony", parseArea(v)); break;
-        case "madori": set("madori", parseMadori(v) || v.slice(0, 20)); break;
+        // 写真の見出し「外観 間取り 周辺地図」の「間取り」を読んで、間取りが「周辺地図」になることがあるので、間取りの形（4DK など）が読めたときだけ使う
+        case "madori": set("madori", parseMadori(v)); break;
         case "madoriDetail": set("madoriDetail", v.slice(0, 120)); break;
         case "combo_floors": case "floor": case "floors": {
           var f = parseFloors((p.key === "floor" ? "所在階 " : "") + v + (p.key === "floors" && /^\d+$/.test(v.trim()) ? "階建" : "") + (p.word === "階部分" ? "階部分" : ""));
@@ -370,6 +372,7 @@
         case "parking": set("parking", v.slice(0, 50)); break;
         case "setsubi": set("setsubi", v.slice(0, 300)); break;
         case "biko": set("biko", v.slice(0, 300)); break;
+        case "combo_chimoku_kenri": { var ck = v.split(/[\/／・]/); set("chimoku", ck[0].trim().slice(0, 20)); if (ck[1] && ck[1].trim()) set("kenri", ck[1].trim().slice(0, 30)); break; }
         case "chimoku": set("chimoku", v.slice(0, 20)); break;
         case "shido": set("shido", v.slice(0, 40)); break;
         case "kenri": set("kenri", v.slice(0, 30)); break;

@@ -9,11 +9,16 @@
 
   // 画像から読んだ文のくせを直す：字の間の空白を詰める、金額のカンマが点になったものを戻す
   function tidyOcr(t) {
-    return String(t).replace(/([^\x00-\x7F])[ \t]+(?=[^\x00-\x7F])/g, "$1")
+    // 登記の明朝の「5」は、画像から読むと「3S」「S」「$」「5s」のようになる（数字のとなりの S・$・s は 5 に戻す）。2026-12-26
+    t = String(t).replace(/(^|[\d和成治正第年月\s(（〔【\[])[35]?[Ss$＄]+(?=\s*[\d年月日番号階])/g, "$15").replace(/(\d)[Ss$＄]+(?=\s*[\d年月日番号階.:：]|$)/gm, "$15");
+    // 和暦の年が「昭和357年」のように3けたになるのは「5」の読みまちがい（昭和35年代は「35」と2けた）
+    var wa = function (x) { return x.replace(/(昭和|平成|令和|大正)(\s*)3[ \t]*5[ \t]*(\d)(?=\s*年)/g, "$1$25$3"); };
+    t = wa(t);
+    return wa(String(t).replace(/([^\x00-\x7F])[ \t]+(?=[^\x00-\x7F])/g, "$1")
       .replace(/([^\x00-\x7F])[ \t]+(?=\d)/g, "$1").replace(/(\d)[ \t]+(?=[^\x00-\x7F])/g, "$1")
       .replace(/\d(?:[ \t]+\d)+(?=[ \t]*[番年月日号階])/g, m => m.replace(/[ \t]/g, ""))
       .replace(/\d[\d \t]*[:：][ \t]*\d[ \t]*\d?/g, m => m.replace(/[ \t]/g, ""))
-      .replace(/\b\d{1,3}(?:\.\d{3})+(?=\s*(?:円|万円|$))/gm, m => m.replace(/\./g, ","));
+      .replace(/\b\d{1,3}(?:\.\d{3})+(?=\s*(?:円|万円|$))/gm, m => m.replace(/\./g, ",")));   // 空白をつめたあとにもう一度（「昭和3 57年」）
   }
 
   // 資料の種類：items は [言葉, 点数]。いちばん点の高いものにする
@@ -104,6 +109,15 @@
   function fromHyoka(text, f) {
     // 行ごとに、土地か家屋かを見分けて金額を取る（「課税標準額」の行は使わない）
     var lines = text.split("\n"), landSum = 0, bldgSum = 0;
+    // 画像から読んだとき、「価格」の欄の真下から拾った金額があれば、それだけを使う（表として読んだ文は欄がくずれるため）
+    var col = lines.filter(function (l) { return /^【価格の欄】/.test(l); });
+    if (col.length) {
+      col.forEach(function (l) { var m = l.match(/(土地|家屋)\s*価格\s*(\d+)円/); if (m) { if (m[1] === "土地") landSum += +m[2]; else bldgSum += +m[2]; } });
+      if (landSum) f.evalLand = Math.round(landSum / 1e4 * 100) / 100;
+      if (bldgSum) f.evalBldg = Math.round(bldgSum / 1e4 * 100) / 100;
+      f.evalFromImage = true;
+      return;
+    }
     var AMOUNT = /(\d{1,3}(?:,\d{3})+|\d{6,})\s*円?/g;
     var mode = null, wantNext = null;
     lines.forEach(function (ln) {
@@ -154,7 +168,7 @@
   function extract(text, type, name) {
     var marked = M.norm(text), norm = T.plain(marked);
     var t = type || classify(norm, name), f = {}, r = M.parse(joinSpaced(norm)), d = r.data || {};
-    var COPY = ["name", "address", "madori", "kenpei", "yoseki", "youto", "road", "chimoku", "taiyo", "built", "structure", "floors", "units", "land", "bldg", "senyu", "price", "rent", "kanrihi", "shuzen", "kenri", "shido", "genkyo", "hikiwatashi", "parking"];
+    var COPY = ["name", "address", "madori", "kenpei", "yoseki", "youto", "road", "chimoku", "taiyo", "built", "structure", "floors", "units", "land", "bldg", "senyu", "price", "rent", "kanrihi", "shuzen", "kenri", "shido", "genkyo", "hikiwatashi", "parking", "setsubi"];
     // 登記や契約書の書き方をマイソクの規則で読むとまちがえやすいので、その資料の読み方を先に使う
     if (t === "touki") fromTouki(marked, f);
     else if (/表\s*題\s*部/.test(norm) && /権\s*利\s*部/.test(norm)) f.parcels = T.parseRecords(marked);   // 公図などと謄本がひとつのPDFに入っているとき
@@ -169,6 +183,19 @@
     var tl = norm.match(/取引(?:態様|形態)[:：\s]*([^\n]*)/);
     if (f.taiyo && (!/売主|貸主|代理|媒介|仲介/.test(f.taiyo) || (tl && !/売主|貸主|代理|媒介|仲介/.test(tl[1])))) delete f.taiyo;
     if (t === "maisoku" || t === "juusetsu" || t === "keiyaku") { var ro = rosenkaOf(norm); if (ro != null) f.rosenka = ro; }
+    // 売買の概要書の「想定年間賃料 1,800,000円」は年の額。月の賃料に入れない（2026-12-26 月180万円と読んでいた）
+    if (t === "maisoku") {
+      var ya = norm.match(/(?:想定|満室想定|現行)?\s*(?:年間賃料|年間収入|年額賃料|年収|年間収益)[^\d\n]{0,8}([\d,]+(?:\.\d+)?)\s*(万円|円)/);
+      if (ya) {
+        var yv = +ya[1].replace(/,/g, "") * (ya[2] === "万円" ? 1e4 : 1);
+        if (yv) { f.annualRent = Math.round(yv / 1e4 * 100) / 100; if (f.rent != null && Math.abs(f.rent - yv) < 1) delete f.rent; }
+      }
+      // 「価格目線 1,000万円前半」のように数で言い切っていない価格は、価格に入れず、文のまま残す
+      var pm = norm.match(/(?:価格目線|目線価格|希望価格|価格)[\s:：]*([^\n]{0,4}\d[\d,]*\s*万円\s*(?:前半|後半|台|程度|前後|以上|以下|目線)[^\n]{0,4})|(\d[\d,]*\s*万円\s*(?:前半|後半|台|程度|前後)\s*目線)/);
+      // 設備（ガス・水道・下水）は備考に書いてあることが多い
+      if (!f.setsubi) { var eq = [], em, ere = /(プロパンガス|都市ガス|LPガス|オール電化|公営水道|上水道|井戸|公共下水|本下水|浄化槽|汲み?取り)/g; while ((em = ere.exec(norm))) if (eq.indexOf(em[1]) < 0) eq.push(em[1]); if (eq.length) f.setsubi = eq.join("・"); }
+      if (pm) { f.priceNote = (pm[1] || pm[2]).replace(/\s+/g, "").replace(/価格目線$/, ""); if (f.price != null && /前半|後半|台|程度|前後|目線/.test(f.priceNote)) delete f.price; }
+    }
     // 資料の題名を物件名にしない
     if (f.name && /(証明書|契約書|説明書|通知書|報告書|物件概要|測量図|確認済証|検査済証|規約)$/.test(f.name)) delete f.name;
     if (d.sta1) { f.sta = d.sta1; if (d.line1) f.line = d.line1; if (d.walk1 != null) f.walk = d.walk1; }
@@ -178,14 +205,14 @@
   // 項目の定義：画面の順番。unit は単位の文字
   var FIELDS = [
     ["name", "物件名"], ["address", "住所"], ["tokiShozai", "登記の所在"], ["chiban", "地番"], ["kaoku", "家屋番号"],
-    ["price", "価格", "万円"], ["priceLand", "土地の価格", "万円"], ["priceBldg", "建物の価格（税抜）", "万円"], ["priceTax", "消費税額", "万円"],
+    ["price", "価格", "万円"], ["priceNote", "価格の目線"], ["priceLand", "土地の価格", "万円"], ["priceBldg", "建物の価格（税抜）", "万円"], ["priceTax", "消費税額", "万円"],
     ["evalLand", "土地の固定資産税評価額", "万円"], ["evalBldg", "建物の固定資産税評価額", "万円"],
     ["land", "土地の面積", "㎡"], ["bldg", "建物の面積", "㎡"], ["senyu", "専有面積", "㎡"], ["chimoku", "地目"], ["kenri", "土地の権利"], ["shido", "私道負担"],
     ["structure", "構造"], ["floors", "階数"], ["built", "建てた年月"], ["madori", "間取り"], ["units", "総戸数"],
     ["youto", "用途地域"], ["kenpei", "建ぺい率", "%"], ["yoseki", "容積率", "%"], ["road", "接道"], ["rosenka", "前面道路の路線価", "千円/㎡"],
     ["line", "沿線"], ["sta", "最寄り駅"], ["walk", "徒歩", "分"],
     ["rent", "賃料", "円"], ["kanrihi", "管理費", "円"], ["shuzen", "修繕積立金", "円"], ["monthlyRent", "月額賃料の合計", "万円"], ["annualRent", "年間賃料", "万円"],
-    ["taiyo", "取引態様"], ["genkyo", "現況"], ["hikiwatashi", "引渡し"], ["parking", "駐車場"], ["owner", "登記の所有者"], ["lien", "登記に載っている権利"]
+    ["taiyo", "取引態様"], ["genkyo", "現況"], ["hikiwatashi", "引渡し"], ["parking", "駐車場"], ["setsubi", "設備"], ["owner", "登記の所有者"], ["lien", "登記に載っている権利"]
   ];
   // 同じ項目で資料どうしの値がちがうとき、どの資料を先に使うか（数字が大きいほど先）
   var PRIORITY = {
@@ -196,9 +223,18 @@
   // docs：[{ id, name, type, fields }]。戻り値：{ key: [{ value, docId, docName, type }] }（先に使う順）
   function merge(docs) {
     var out = {};
+    // 謄本が1筆ずつ別々のとき（地番がちがう）は、土地の面積を「相違」にせず、合計を1つの記載として比べる（2026-12-26）
+    var tl = docs.filter(function (d) { return d.type === "touki" && d.fields && d.fields.land != null; }), sumDoc = null;
+    var keys = tl.map(function (d) { return ((d.fields.parcels || []).filter(function (q) { return q.kind === "land"; })[0] || {}).chiban || d.fields.chiban || ""; });
+    if (tl.length >= 2 && keys.every(Boolean) && keys.filter(function (k, i) { return keys.indexOf(k) === i; }).length === keys.length) {
+      var tot = Math.round(tl.reduce(function (t, d) { return t + d.fields.land; }, 0) * 100) / 100;
+      sumDoc = { id: tl[0].id, name: "登記" + tl.length + "通の合計（" + keys.join("・") + "）", type: "touki" };
+      out.land = [{ value: tot, docId: sumDoc.id, docName: sumDoc.name, type: "touki" }];
+    }
     docs.forEach(function (doc) {
       Object.keys(doc.fields || {}).forEach(function (k) {
         var v = doc.fields[k]; if (v == null || v === "" || typeof v === "object") return;
+        if (k === "land" && sumDoc && tl.indexOf(doc) >= 0) return;
         var list = out[k] || (out[k] = []);
         // 構造は「木造」と「木造瓦葺平家建」のように詳しさがちがうだけのことが多いので、種類が同じならちがいにしない
         var sameKind = k === "structure" && structCode(v) ? list.filter(function (x) { return structCode(x.value) === structCode(v); })[0] : null;
